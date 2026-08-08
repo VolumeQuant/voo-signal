@@ -1,17 +1,23 @@
 # -*- coding: utf-8 -*-
-"""VOO MA+HY 신호 엔진 (독립 시스템, 2026-08-08)
+"""VOO 70% + QQQM 30% MA+HY 신호 엔진 (독립 시스템)
 
-전략: 평소 VOO 100% / 아래 둘 중 하나라도 발동 시 전량 현금(수시형 발행어음·RP·CMA)
-  [추세] S&P500 종가 < 200일 이동평균, 15거래일 연속 (복귀: 위 15거래일 연속)
-  [신용] HY-OAS가 126거래일 최저 대비 +1.0%p 이상 AND 20거래일 전보다 높음, 5거래일 연속
-         (복귀: 조건 해소 20거래일 연속)
+전략 (2026-08-09 사용자 확정, VOO 단독 v1 -> 70/30 v2):
+  평소 VOO 70% / QQQM 30%. 슬리브별로 따로 방어한다.
+  [VOO 슬리브]  S&P500 종가 < 200일 이동평균 15거래일 연속  OR 신용 leg -> VOO만 전량 현금
+  [QQQM 슬리브] 나스닥100 종가 < 200일 이동평균 15거래일 연속 OR 신용 leg -> QQQM만 전량 현금
+  [신용 leg(공용)] HY-OAS가 126거래일 최저 대비 +1.0%p 이상 AND 20거래일 전보다 높음, 5거래일 연속
+                   (해제: 조건 해소 20거래일 연속)
+  같은 MA200/15 규칙을 보유 지수 각각에 적용 - 신규 튜닝 파라미터 0개.
+  근거: research/QQQ_MIX_STUDY_2026_08_08.md (30% = 시장 견해 없이 정당화되는 최대 비중).
 판정: 종가 기준 확정, 매매는 다음 거래일. 상태는 매일 전체 히스토리에서 무상태 재계산.
+리밸런스: 월 적립을 부족한 슬리브에 넣는 방식 우선(매도세금 0), 연 1회 점검.
 
 사용: python voo_signal.py           # 계산 + 텔레그램 발송 (매일 크론)
       python voo_signal.py --dry    # 발송 없이 메시지 출력
-      python voo_signal.py --selftest  # 1997~ 방어 에피소드 전부 출력 (백테스트 대조)
+      python voo_signal.py --selftest  # 슬리브별 방어 에피소드 전부 출력 (백테스트 대조)
 
-검증 근거: 1997-07~2026-08 SPY 백테스트 CAGR 10.33%/MDD -18.8%, 롤링 5년 97개 창 전부 낙폭 개선.
+검증 근거: VOO 단독 1997-07~ CAGR 10.33%/MDD -18.8% (에피소드 18회) +
+           70/30 슬리브분리 1999-04~ CAGR 11.34%/MDD -16.1%, 플랜 최악 9.8억.
 """
 import sys
 import io
@@ -28,13 +34,15 @@ STATE_FILE = BASE / 'last_state.json'
 LOG_FILE = BASE / 'voo_signal.log'
 
 # ---- 전략 파라미터 (백테스트 검증값, 변경 금지) ----
+ALLOC = {'voo': 70, 'qqqm': 30}   # 표시용 목표 비중(%)
 MA_PERIOD = 200
-MA_CONFIRM = 15          # 진입/복귀 대칭
+MA_CONFIRM = 15          # 진입/복귀 대칭 (두 슬리브 동일 규칙)
 HY_MARGIN = 1.0          # 6개월 최저 대비 +%p
 HY_TROUGH_WIN = 126      # 거래일 (약 6개월)
 HY_MOM_LAG = 20          # "상승 중" 판정: 20거래일 전 대비
 HY_NE, HY_NX = 5, 20     # 발동 5일 / 해제 20일
 FRED_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2'
+SLEEVES = [('voo', 'VOO', '^GSPC', 'S&P500'), ('qqqm', 'QQQM', '^NDX', '나스닥100')]
 
 
 def log(msg):
@@ -62,15 +70,15 @@ def confirm_asym(raw_vals, ne, nx):
     return out
 
 
-def fetch_spx():
+def fetch_index(sym):
     import yfinance as yf
-    df = yf.download('^GSPC', start='1995-01-01', auto_adjust=True, progress=False, threads=2)
+    df = yf.download(sym, start='1995-01-01', auto_adjust=True, progress=False, threads=2)
     cl = df['Close']
     if hasattr(cl, 'columns'):
         cl = cl.iloc[:, 0]
     cl = cl.dropna()
     if len(cl) < MA_PERIOD + MA_CONFIRM + 10:
-        raise RuntimeError(f"S&P500 데이터 부족: {len(cl)}행")
+        raise RuntimeError(f"{sym} 데이터 부족: {len(cl)}행")
     return cl
 
 
@@ -129,80 +137,99 @@ def fetch_hy():
     return s
 
 
-def compute(spx, hy):
-    """두 leg 상태 + 진단정보. 전체 히스토리 무상태 재계산."""
-    ma = spx.rolling(MA_PERIOD).mean()
-    below = (spx < ma).dropna()
-    ma_states = confirm_asym(list(below.values), MA_CONFIRM, MA_CONFIRM)
+def _streak(vals, want):
+    n = 0
+    for v in reversed(vals):
+        if bool(v) == want:
+            n += 1
+        else:
+            break
+    return n
 
+
+def compute(idx_map, hy):
+    """슬리브별 MA 상태 + 공용 HY 상태. 전체 히스토리 무상태 재계산.
+    idx_map = {'voo': spx시리즈, 'qqqm': ndx시리즈}"""
     trough = hy.rolling(HY_TROUGH_WIN).min()
     hy_raw = ((hy - trough) >= HY_MARGIN) & (hy > hy.shift(HY_MOM_LAG))
     hy_raw = hy_raw.fillna(False)
     hy_states = confirm_asym(list(hy_raw.values), HY_NE, HY_NX)
-
-    def streak(vals, want):
-        n = 0
-        for v in reversed(vals):
-            if bool(v) == want:
-                n += 1
-            else:
-                break
-        return n
-
-    return {
-        'ma_def': ma_states[-1],
+    r = {
         'hy_def': hy_states[-1],
-        'ma_below_streak': streak(list(below.values), True),
-        'ma_above_streak': streak(list(below.values), False),
-        'hy_raw_streak': streak(list(hy_raw.values), True),
-        'hy_clear_streak': streak(list(hy_raw.values), False),
-        'spx_now': float(spx.iloc[-1]), 'ma_now': float(ma.iloc[-1]),
-        'spx_date': spx.index[-1], 'hy_date': hy.index[-1],
+        'hy_raw_streak': _streak(list(hy_raw.values), True),
+        'hy_clear_streak': _streak(list(hy_raw.values), False),
         'hy_now': float(hy.iloc[-1]), 'hy_trough': float(trough.iloc[-1]),
-        'hy_rising': bool(hy.iloc[-1] > hy.shift(HY_MOM_LAG).iloc[-1]),
-        'below': below, 'ma_states': ma_states, 'hy_states': hy_states, 'hy_raw': hy_raw,
+        'hy_date': hy.index[-1],
+        'hy_states': hy_states, 'hy_raw': hy_raw,
     }
+    for key, src in idx_map.items():
+        ma = src.rolling(MA_PERIOD).mean()
+        below = (src < ma).dropna()
+        states = confirm_asym(list(below.values), MA_CONFIRM, MA_CONFIRM)
+        r[key] = {
+            'ma_def': states[-1],
+            'below_streak': _streak(list(below.values), True),
+            'above_streak': _streak(list(below.values), False),
+            'px_now': float(src.iloc[-1]), 'ma_now': float(ma.iloc[-1]),
+            'px_date': src.index[-1],
+            'below': below, 'ma_states': states,
+            'defense': states[-1] or r['hy_def'],
+        }
+    return r
 
 
-def build_message(r, prev_state):
-    defense = r['ma_def'] or r['hy_def']
-    state = 'defense' if defense else 'boost'
+def build_message(r, prev):
+    """prev = {'voo': 'boost'|'defense'|None, 'qqqm': ...}"""
+    cur = {k: ('defense' if r[k]['defense'] else 'boost') for k, _, _, _ in SLEEVES}
     lines = []
 
-    if state != prev_state and prev_state is not None:
-        if defense:
-            lines.append('🚨🚨 <b>방어 전환 — VOO 전량 매도</b> 🚨🚨')
-            why = []
-            if r['ma_def']:
-                why.append('S&P500 200일선 이탈 15일 확정')
-            if r['hy_def']:
-                why.append('신용 스프레드 경보 확정')
-            lines.append(f"사유: {' + '.join(why)}")
-            lines.append('지시: 다음 거래일 VOO 전량 매도 → 수시형 발행어음/RP/CMA.')
-            lines.append('월 적립도 중단하고 현금에 적립.')
-        else:
-            lines.append('✅✅ <b>공격 복귀 — VOO 전량 매수</b> ✅✅')
-            lines.append('지시: 다음 거래일 현금 전부(적립분 포함)로 VOO 일괄 매수.')
-        lines.append('')
+    # 슬리브별 전환 배너
+    for key, name, _, idx_name in SLEEVES:
+        pv = prev.get(key) if prev else None
+        if pv is not None and cur[key] != pv:
+            if cur[key] == 'defense':
+                why = []
+                if r[key]['ma_def']:
+                    why.append(f"{idx_name} 200일선 이탈 15일 확정")
+                if r['hy_def']:
+                    why.append('신용 스프레드 경보 확정')
+                lines.append(f"🚨🚨 <b>{name} 방어 전환 — {name} 전량 매도</b> 🚨🚨")
+                lines.append(f"사유: {' + '.join(why)}")
+                lines.append(f"지시: 다음 거래일 {name} 전량 매도 → 수시형 발행어음/RP/CMA.")
+                lines.append(f"{name} 몫의 월 적립도 현금에 적립.")
+            else:
+                lines.append(f"✅✅ <b>{name} 공격 복귀 — {name} 전량 매수</b> ✅✅")
+                lines.append(f"지시: 다음 거래일 {name} 몫 현금 전부(적립분 포함)로 {name} 일괄 매수.")
+            lines.append('')
 
-    icon = '🔴 방어 (현금 100%)' if defense else '🟢 공격 (VOO 100%)'
-    lines.append(f"<b>VOO 신호</b> — {icon}")
-
-    # 추세 leg
-    gap_pct = (r['spx_now'] / r['ma_now'] - 1) * 100
-    if r['ma_def']:
-        t = f"200일선 {gap_pct:+.1f}% — 방어 중"
-        if r['ma_above_streak'] > 0:
-            t += f", 회복 {r['ma_above_streak']}/{MA_CONFIRM}일"
+    n_def = sum(1 for k in cur if cur[k] == 'defense')
+    if n_def == 0:
+        icon = f"🟢 공격 (VOO {ALLOC['voo']}% + QQQM {ALLOC['qqqm']}%)"
+    elif n_def == len(cur):
+        icon = '🔴 전량 방어 (현금 100%)'
     else:
-        t = f"200일선 {gap_pct:+.1f}%"
-        if r['ma_below_streak'] > 0:
-            t += f" — ⚠️이탈 {r['ma_below_streak']}/{MA_CONFIRM}일째"
-        else:
-            t += ' — 정상'
-    lines.append(f"추세: {t}")
+        held = ' + '.join(f"{nm} {ALLOC[k]}%" for k, nm, _, _ in SLEEVES if cur[k] == 'boost')
+        cashd = ' · '.join(nm for k, nm, _, _ in SLEEVES if cur[k] == 'defense')
+        icon = f"🟡 부분 방어 ({held} 보유, {cashd} 몫 현금)"
+    lines.append(f"<b>VOO·QQQM 신호</b> — {icon}")
 
-    # 신용 leg
+    # 슬리브별 추세 leg
+    for key, name, _, idx_name in SLEEVES:
+        d = r[key]
+        gap_pct = (d['px_now'] / d['ma_now'] - 1) * 100
+        if d['ma_def']:
+            t = f"200일선 {gap_pct:+.1f}% — 방어 중"
+            if d['above_streak'] > 0:
+                t += f", 회복 {d['above_streak']}/{MA_CONFIRM}일"
+        else:
+            t = f"200일선 {gap_pct:+.1f}%"
+            if d['below_streak'] > 0:
+                t += f" — ⚠️이탈 {d['below_streak']}/{MA_CONFIRM}일째"
+            else:
+                t += ' — 정상'
+        lines.append(f"추세 {name}({idx_name}): {t}")
+
+    # 신용 leg (공용)
     hy_gap = r['hy_now'] - r['hy_trough']
     if r['hy_def']:
         t = f"HY {r['hy_now']:.2f}% (저점+{hy_gap:.2f}%p) — 방어 중"
@@ -214,10 +241,11 @@ def build_message(r, prev_state):
             t += f" — ⚠️발동 {r['hy_raw_streak']}/{HY_NE}일째"
         else:
             t += ' — 정상'
-    lines.append(f"신용: {t}")
+    lines.append(f"신용(공용): {t}")
 
-    lines.append(f"<i>데이터: S&P {r['spx_date']:%m/%d} · HY {r['hy_date']:%m/%d}(1일지연 정상)</i>")
-    return state, '\n'.join(lines)
+    px_date = r['voo']['px_date']
+    lines.append(f"<i>데이터: 지수 {px_date:%m/%d} · HY {r['hy_date']:%m/%d}(1일지연 정상)</i>")
+    return cur, '\n'.join(lines)
 
 
 def send_telegram(text):
@@ -234,23 +262,29 @@ def send_telegram(text):
 
 
 def selftest():
-    """1997-07 이후 방어 에피소드 전부 출력 — 백테스트(18회)와 대조용."""
+    """슬리브별 방어 에피소드 전부 출력 — 백테스트 대조용.
+    VOO 슬리브(1997-07~)는 v1 백테스트 18회와 정확 일치해야 한다(회귀 기준).
+    QQQM 슬리브는 1999-04~ 기준 research 스크립트(SIG_N)와 대조."""
     import pandas as pd
-    spx, hy = fetch_spx(), fetch_hy()
-    r = compute(spx, hy)
-    ma_s = pd.Series(r['ma_states'], index=r['below'].index)
-    hy_s = pd.Series(r['hy_states'], index=r['hy_raw'].index)
-    all_days = spx.index[spx.index >= '1997-07-01']
-    ma_a = ma_s.reindex(all_days, method='ffill').fillna(False)
-    hy_a = hy_s.reindex(all_days, method='ffill').fillna(False)
-    d = (ma_a | hy_a).astype(int)
-    sw = d.diff().fillna(d.iloc[0])
-    starts = list(all_days[sw == 1])
-    ends = list(all_days[sw == -1])
-    print(f"방어 에피소드 {len(starts)}회 (신호 확정일 기준):")
-    for st in starts:
-        en = next((e for e in ends if e > st), None)
-        print(f"  {st.date()} ~ {en.date() if en else '진행중'}")
+    idx_map = {k: fetch_index(sym) for k, _, sym, _ in SLEEVES}
+    hy = fetch_hy()
+    r = compute(idx_map, hy)
+    for key, name, _, idx_name in SLEEVES:
+        src = idx_map[key]
+        ma_s = pd.Series(r[key]['ma_states'], index=r[key]['below'].index)
+        hy_s = pd.Series(r['hy_states'], index=r['hy_raw'].index)
+        start = '1997-07-01' if key == 'voo' else '1999-04-01'
+        all_days = src.index[src.index >= start]
+        ma_a = ma_s.reindex(all_days, method='ffill').fillna(False)
+        hy_a = hy_s.reindex(all_days, method='ffill').fillna(False)
+        d = (ma_a | hy_a).astype(int)
+        sw = d.diff().fillna(d.iloc[0])
+        starts = list(all_days[sw == 1])
+        ends = list(all_days[sw == -1])
+        print(f"[{name} 슬리브({idx_name})] 방어 에피소드 {len(starts)}회 (신호 확정일, {start}~):")
+        for st in starts:
+            en = next((e for e in ends if e > st), None)
+            print(f"  {st.date()} ~ {en.date() if en else '진행중'}")
 
 
 def main():
@@ -259,22 +293,28 @@ def main():
         selftest()
         return
     try:
-        spx, hy = fetch_spx(), fetch_hy()
-        r = compute(spx, hy)
-        prev = None
+        idx_map = {k: fetch_index(sym) for k, _, sym, _ in SLEEVES}
+        hy = fetch_hy()
+        r = compute(idx_map, hy)
+        prev = {}
         if STATE_FILE.exists():
-            prev = json.loads(STATE_FILE.read_text(encoding='utf-8')).get('state')
-        state, msg = build_message(r, prev)
+            saved = json.loads(STATE_FILE.read_text(encoding='utf-8')).get('state')
+            if isinstance(saved, dict):
+                prev = saved
+            elif isinstance(saved, str):
+                # v1(VOO 단독) 상태 파일 호환: 같은 상태를 두 슬리브에 적용
+                prev = {k: saved for k, _, _, _ in SLEEVES}
+        cur, msg = build_message(r, prev)
         if dry:
             print(msg)
         else:
             send_telegram(msg)
             STATE_FILE.write_text(json.dumps(
-                {'state': state, 'date': str(r['spx_date'].date()),
+                {'state': cur, 'date': str(r['voo']['px_date'].date()),
                  'updated': datetime.now().isoformat()}, ensure_ascii=False), encoding='utf-8')
-            log(f"발송 완료: {state} (S&P {r['spx_date']:%m/%d})")
+            log(f"발송 완료: {cur} (지수 {r['voo']['px_date']:%m/%d})")
     except Exception as e:
-        err = f"⚠️ VOO 신호 계산 실패 — 어제 상태 유지하고 수동 확인 필요\n{type(e).__name__}: {e}"
+        err = f"⚠️ VOO·QQQM 신호 계산 실패 — 어제 상태 유지하고 수동 확인 필요\n{type(e).__name__}: {e}"
         log(f"ERROR: {traceback.format_exc()}")
         if not dry:
             try:
