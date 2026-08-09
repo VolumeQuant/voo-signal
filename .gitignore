@@ -2,3 +2,4 @@ config.json
 voo_signal.log
 __pycache__/
 *.tmp
+task_run.log
