@@ -1,0 +1,53 @@
+name: daily-signal
+
+# VOO·QQQM MA+HY 신호 — 매일 KST 07:37 (미국 마감 후). 2026-08-09 집PC 스케줄러에서 이관.
+# 정각 회피(GH 혼잡 시간대 미발동 교훈: unified-signal 17:20 사건). 지연돼도 하트비트라 무해.
+on:
+  schedule:
+    - cron: '37 22 * * *'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'dry=1 이면 발송 없이 메시지 출력만'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-signal
+  cancel-in-progress: false
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: deps
+        run: pip install --quiet yfinance pandas
+
+      - name: run signal
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          ARGS=""
+          if [ "${{ github.event.inputs.dry }}" = "1" ]; then ARGS="--dry"; fi
+          python voo_signal.py $ARGS
+
+      # 상태 persist: last_state.json(전환 감지용 직전 상태) + hy_history.csv(FRED 3년 창 밖 누적)
+      # 이걸 커밋 안 하면 다음 러너가 어제 상태를 몰라 전환 배너를 못/잘못 띄운다.
+      - name: persist state
+        if: ${{ github.event.inputs.dry != '1' }}
+        run: |
+          git config user.name 'voo-signal-bot'
+          git config user.email 'voo-signal-bot@users.noreply.github.com'
+          git add last_state.json hy_history.csv
+          git diff --cached --quiet || { git commit -m "state: $(date -u +%Y-%m-%d)"; git push; }

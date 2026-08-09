@@ -48,9 +48,11 @@ CAGR 11.34%/MDD −16.1% vs VOO 단독 9.91%/−18.8%. 7년 플랜 중앙 13.6�
 
 ## 운영
 
-- `voo_signal.py` — 매일 07:30 작업 스케줄러(`VOO_MAHY_Signal`)가 실행, 텔레그램 개인봇 발송
-- ⚠️v2(70/30)는 2026-08-09 커밋부터 — **발송 PC에서 `git pull` 1회 필요**(안 하면 v1 VOO 단독 메시지가 계속 나감).
-  상태파일은 v1 형식 자동 호환(첫 v2 실행 시 전환 배너 없음, 현 상태 🟢🟢라 무해)
+- **발송 = GitHub Actions `daily-signal.yml`** (매일 KST 07:37, cron `37 22 * * *` UTC — 2026-08-09 집PC 스케줄러에서 이관).
+  secrets: TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID(개인 ID). 상태(last_state.json)·HY 누적(hy_history.csv)은 러너가 매일 커밋으로 persist.
+  수동 실행: `gh workflow run daily-signal.yml -f dry=1`(발송 없음) 또는 dry 없이 실발송.
+- ⚠️**구 발송 PC의 작업 스케줄러 `VOO_MAHY_Signal`은 삭제 필요**(`schtasks /delete /tn VOO_MAHY_Signal /f`) — 안 지우면 아침마다 이중 발송(구버전 v1 형식 + 신버전).
+- 로컬 수동 실행 시엔 config.json 폴백 사용(env 없으면). 러너와 로컬이 같은 원장(last_state.json)을 쓰므로 로컬 실발송 후엔 커밋할 것.
 - 매일 하트비트(상태+카운트다운). **메시지가 안 오면 그게 장애 신호.** 전환 시 🚨 매도/매수 지시
 - HY 데이터: FRED 공개 CSV는 최근 ~3년만 제공 → `hy_history.csv`(1996~ 시딩)에 매일 병합·누적
 - `config.json`(봇 토큰)은 **git 제외, 로컬 전용**: `{"telegram_bot_token": "...", "telegram_chat_id": "..."}`

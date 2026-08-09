@@ -89,7 +89,8 @@ def _fred_recent():
     err = []
     for attempt in range(2):
         try:
-            p = subprocess.run(['curl.exe', '-s', '-m', '120', FRED_URL],
+            curl = 'curl.exe' if sys.platform == 'win32' else 'curl'
+            p = subprocess.run([curl, '-s', '-m', '120', FRED_URL],
                                capture_output=True, text=True, timeout=150)
             if p.returncode != 0 or not p.stdout.startswith('observation_date'):
                 raise RuntimeError(f"curl rc={p.returncode} head={p.stdout[:40]!r}")
@@ -249,10 +250,15 @@ def build_message(r, prev):
 
 
 def send_telegram(text):
+    import os
     import urllib.request
     import urllib.parse
-    cfg = json.loads(CONFIG.read_text(encoding='utf-8'))
-    token, chat = cfg['telegram_bot_token'], cfg['telegram_chat_id']
+    # GH Actions = secrets(env) / 로컬 수동 실행 = config.json 폴백
+    token = os.environ.get('TELEGRAM_BOT_TOKEN')
+    chat = os.environ.get('TELEGRAM_CHAT_ID')
+    if not (token and chat):
+        cfg = json.loads(CONFIG.read_text(encoding='utf-8'))
+        token, chat = cfg['telegram_bot_token'], cfg['telegram_chat_id']
     data = urllib.parse.urlencode({'chat_id': chat, 'text': text, 'parse_mode': 'HTML'}).encode()
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     resp = urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=30)
