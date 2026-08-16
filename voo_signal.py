@@ -1,14 +1,16 @@
 # -*- coding: utf-8 -*-
-"""VOO 70% + QQQM 30% MA+HY 신호 엔진 (독립 시스템)
+"""VOO 70% + QLD 30% MA+HY 신호 엔진 (독립 시스템)
 
-전략 (2026-08-09 사용자 확정, VOO 단독 v1 -> 70/30 v2):
-  평소 VOO 70% / QQQM 30%. 슬리브별로 따로 방어한다.
-  [VOO 슬리브]  S&P500 종가 < 200일 이동평균 15거래일 연속  OR 신용 leg -> VOO만 전량 현금
-  [QQQM 슬리브] 나스닥100 종가 < 200일 이동평균 15거래일 연속 OR 신용 leg -> QQQM만 전량 현금
+전략 (v1 VOO 단독 -> v2 70/30 QQQM -> v3 2026-08-17 사용자 확정 QLD 교체):
+  평소 VOO 70% / QLD 30%. 슬리브별로 따로 방어한다.
+  [VOO 슬리브] S&P500 종가 < 200일 이동평균 15거래일 연속  OR 신용 leg -> VOO만 전량 현금
+  [QLD 슬리브] 나스닥100 종가 < 200일 이동평균 15거래일 연속 OR 신용 leg -> QLD만 전량 현금
   [신용 leg(공용)] HY-OAS가 126거래일 최저 대비 +1.0%p 이상 AND 20거래일 전보다 높음, 5거래일 연속
                    (해제: 조건 해소 20거래일 연속)
-  같은 MA200/15 규칙을 보유 지수 각각에 적용 - 신규 튜닝 파라미터 0개.
-  근거: research/QQQ_MIX_STUDY_2026_08_08.md (30% = 시장 견해 없이 정당화되는 최대 비중).
+  v3 = v2에서 QQQM 슬리브 ETF만 QLD(2x)로 교체 - 신호 로직·파라미터 변경 0 (검증 승계).
+  근거·사전약정 4조(30% 고정/-19%까지 유지/1987형 무보험 인지/에폭 미래로만):
+  research/DECISION_QLD30_2026_08_17.md. 비중 스윕 = qld_weight_sweep.py (30% = MDD가
+  1x 슬리브에 지배되는 마지막 지점). 레버리지 앵커 = Gayed, Leverage for the Long Run.
 판정: 종가 기준 확정, 매매는 다음 거래일. 상태는 매일 전체 히스토리에서 무상태 재계산.
 리밸런스: 월 적립을 부족한 슬리브에 넣는 방식 우선(매도세금 0), 연 1회 점검.
 
@@ -17,7 +19,8 @@
       python voo_signal.py --selftest  # 슬리브별 방어 에피소드 전부 출력 (백테스트 대조)
 
 검증 근거: VOO 단독 1997-07~ CAGR 10.33%/MDD -18.8% (에피소드 18회) +
-           70/30 슬리브분리 1999-04~ CAGR 11.34%/MDD -16.1%, 플랜 최악 9.8억.
+           VOO70/QLD30 슬리브분리 1999-04~ CAGR 14.7%/MDD -19.0%, 플랜 최악 9.9억.
+           여정 낙폭 중앙 -18.2% = 고지된 비용(롤링 MDD 160창 전패 인지 후 채택).
 """
 import sys
 import io
@@ -34,7 +37,7 @@ STATE_FILE = BASE / 'last_state.json'
 LOG_FILE = BASE / 'voo_signal.log'
 
 # ---- 전략 파라미터 (백테스트 검증값, 변경 금지) ----
-ALLOC = {'voo': 70, 'qqqm': 30}   # 표시용 목표 비중(%)
+ALLOC = {'voo': 70, 'qld': 30}   # 표시용 목표 비중(%)
 MA_PERIOD = 200
 MA_CONFIRM = 15          # 진입/복귀 대칭 (두 슬리브 동일 규칙)
 HY_MARGIN = 1.0          # 6개월 최저 대비 +%p
@@ -42,7 +45,7 @@ HY_TROUGH_WIN = 126      # 거래일 (약 6개월)
 HY_MOM_LAG = 20          # "상승 중" 판정: 20거래일 전 대비
 HY_NE, HY_NX = 5, 20     # 발동 5일 / 해제 20일
 FRED_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2'
-SLEEVES = [('voo', 'VOO', '^GSPC', 'S&P500'), ('qqqm', 'QQQM', '^NDX', '나스닥100')]
+SLEEVES = [('voo', 'VOO', '^GSPC', 'S&P500'), ('qld', 'QLD', '^NDX', '나스닥100')]
 
 
 def log(msg):
@@ -205,14 +208,14 @@ def build_message(r, prev):
 
     n_def = sum(1 for k in cur if cur[k] == 'defense')
     if n_def == 0:
-        icon = f"🟢 공격 (VOO {ALLOC['voo']}% + QQQM {ALLOC['qqqm']}%)"
+        icon = '🟢 공격 (' + ' + '.join(f"{nm} {ALLOC[k]}%" for k, nm, _, _ in SLEEVES) + ')'
     elif n_def == len(cur):
         icon = '🔴 전량 방어 (현금 100%)'
     else:
         held = ' + '.join(f"{nm} {ALLOC[k]}%" for k, nm, _, _ in SLEEVES if cur[k] == 'boost')
         cashd = ' · '.join(nm for k, nm, _, _ in SLEEVES if cur[k] == 'defense')
         icon = f"🟡 부분 방어 ({held} 보유, {cashd} 몫 현금)"
-    lines.append(f"<b>VOO·QQQM 신호</b> — {icon}")
+    lines.append(f"<b>VOO·QLD 신호</b> — {icon}")
 
     # 슬리브별 추세 leg
     for key, name, _, idx_name in SLEEVES:
@@ -270,7 +273,7 @@ def send_telegram(text):
 def selftest():
     """슬리브별 방어 에피소드 전부 출력 — 백테스트 대조용.
     VOO 슬리브(1997-07~)는 v1 백테스트 18회와 정확 일치해야 한다(회귀 기준).
-    QQQM 슬리브는 1999-04~ 기준 research 스크립트(SIG_N)와 대조."""
+    QLD 슬리브 신호(NDX MA200/15)는 v2 QQQM 슬리브와 동일 — 에피소드 20회(SIG_N) 승계."""
     import pandas as pd
     idx_map = {k: fetch_index(sym) for k, _, sym, _ in SLEEVES}
     hy = fetch_hy()
@@ -310,6 +313,9 @@ def main():
             elif isinstance(saved, str):
                 # v1(VOO 단독) 상태 파일 호환: 같은 상태를 두 슬리브에 적용
                 prev = {k: saved for k, _, _, _ in SLEEVES}
+            # v2 상태키 호환: qqqm -> qld (신호 소스 동일 = 상태 승계, 전환 배너 오발 방지)
+            if 'qqqm' in prev and 'qld' not in prev:
+                prev['qld'] = prev.pop('qqqm')
         cur, msg = build_message(r, prev)
         if dry:
             print(msg)
@@ -320,7 +326,7 @@ def main():
                  'updated': datetime.now().isoformat()}, ensure_ascii=False), encoding='utf-8')
             log(f"발송 완료: {cur} (지수 {r['voo']['px_date']:%m/%d})")
     except Exception as e:
-        err = f"⚠️ VOO·QQQM 신호 계산 실패 — 어제 상태 유지하고 수동 확인 필요\n{type(e).__name__}: {e}"
+        err = f"⚠️ VOO·QLD 신호 계산 실패 — 어제 상태 유지하고 수동 확인 필요\n{type(e).__name__}: {e}"
         log(f"ERROR: {traceback.format_exc()}")
         if not dry:
             try:
