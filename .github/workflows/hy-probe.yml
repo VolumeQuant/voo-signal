@@ -1,0 +1,15 @@
+# 임시 프로브 (2026-08-19): FRED BAMLH0A0HYM2 공개 시각 실측 — 밤 발송 전환안 근거 수집.
+# KST 21~24시(UTC 12~14시) 10분 간격. 며칠 관측 후 이 파일 삭제 예정.
+name: hy-probe-temp
+on:
+  schedule:
+    - cron: '*/10 12-14 * * *'
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: check FRED latest row
+        run: |
+          echo "UTC now: $(date -u '+%Y-%m-%d %H:%M:%S')"
+          curl -s -m 60 "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2" | tail -2
