@@ -6,6 +6,10 @@
   고원(40~80%) 내 최고점 0.82 + MDD 전 구간 최소 -15.0% (CAGR 12.27%). 근거 격자 =
   research/QQQ_MIX_STUDY_2026_08_08.md, 상세·경고 = research/DECISION_5050_2026_09_13.md.
   신호 로직·파라미터 변경 0.
+  v6 = 방어자산 채권 추세부 (같은 날 딥서치 채택, DECISION_V6_DEFENSE_ASSET_2026_09_13.md):
+  방어 중 IEF(중기국채)가 자기 200일선 위면 IEF 50%+현금 50%, 아니면 현금 100%.
+  CAGR 12.22->13.32%(+1.1%p)/MDD -15.0% 동일/Calmar 0.89. 신호(매도/복귀 판정) 무변경.
+  이득은 금리인하형 불황 의존(고물가형이면 이득 0·손해 0), 재튜닝 금지(고원 실증).
   v4 = 사용자 확정 QQQM 복귀. 근거 = 심리 내구성(EPS 시스템 6개월 실측: 실현수익 =
   계획수익 x 끝까지 드는 확률 — QLD +3.4%p CAGR은 -19% MDD·매일 2배 변동 통과가 전제인데
   같은 종류의 사전약정(8/4 동결)이 실제로 깨진 기록 확인). 신호 로직·파라미터 변경 0.
@@ -161,9 +165,10 @@ def _streak(vals, want):
     return n
 
 
-def compute(idx_map, hy):
+def compute(idx_map, hy, ief=None):
     """슬리브별 MA 상태 + 공용 HY 상태. 전체 히스토리 무상태 재계산.
-    idx_map = {'voo': spx시리즈, 'qqqm': ndx시리즈}"""
+    idx_map = {'voo': spx시리즈, 'qqqm': ndx시리즈}
+    ief: v6(2026-09-13) 방어자산 추세부 — IEF 종가 시리즈. None이면 구 동작(방어=현금)."""
     trough = hy.rolling(HY_TROUGH_WIN).min()
     hy_raw = ((hy - trough) >= HY_MARGIN) & (hy > hy.shift(HY_MOM_LAG))
     hy_raw = hy_raw.fillna(False)
@@ -175,7 +180,12 @@ def compute(idx_map, hy):
         'hy_now': float(hy.iloc[-1]), 'hy_trough': float(trough.iloc[-1]),
         'hy_date': hy.index[-1],
         'hy_states': hy_states, 'hy_raw': hy_raw,
+        'ief_up': None, 'ief_gap': None,   # v6 방어자산 추세부 (DECISION_V6_DEFENSE_ASSET)
     }
+    if ief is not None and len(ief) >= MA_PERIOD:
+        ief_ma = ief.rolling(MA_PERIOD).mean()
+        r['ief_up'] = bool(float(ief.iloc[-1]) > float(ief_ma.iloc[-1]))
+        r['ief_gap'] = float((float(ief.iloc[-1]) / float(ief_ma.iloc[-1]) - 1) * 100)
     for key, src in idx_map.items():
         ma = src.rolling(MA_PERIOD).mean()
         below = (src < ma).dropna()
@@ -192,9 +202,19 @@ def compute(idx_map, hy):
     return r
 
 
+def def_asset(r):
+    """v6 방어자산 판정: ('ief'|'cash', 지시 문구). ief 데이터 없으면 구 동작(현금)."""
+    if r.get('ief_up'):
+        return 'ief', '미국 중기국채(IEF) 50% + 현금 50%'
+    return 'cash', '수시형 발행어음/RP/CMA (현금 100%)'
+
+
 def build_message(r, prev):
-    """prev = {'voo': 'boost'|'defense'|None, 'qqqm': ...}"""
+    """prev = {'voo': 'boost'|'defense'|None, 'qqqm': ..., '_def_asset': 'ief'|'cash'(선택)}"""
+    prev = dict(prev) if prev else {}
+    prev_asset = prev.pop('_def_asset', None)
     cur = {k: ('defense' if r[k]['defense'] else 'boost') for k, _, _, _ in SLEEVES}
+    asset_key, asset_txt = def_asset(r)
     lines = []
 
     # 슬리브별 전환 배너
@@ -209,8 +229,8 @@ def build_message(r, prev):
                     why.append('신용 스프레드 경보 확정')
                 lines.append(f"🚨🚨 <b>{name} 방어 전환 — {name} 전량 매도</b> 🚨🚨")
                 lines.append(f"사유: {' + '.join(why)}")
-                lines.append(f"지시: 다음 거래일 {name} 전량 매도 → 수시형 발행어음/RP/CMA.")
-                lines.append(f"{name} 몫의 월 적립도 현금에 적립.")
+                lines.append(f"지시: 다음 거래일 {name} 전량 매도 → {asset_txt}.")
+                lines.append(f"{name} 몫의 월 적립도 같은 방어자산에 적립.")
             else:
                 lines.append(f"✅✅ <b>{name} 공격 복귀 — {name} 전량 매수</b> ✅✅")
                 lines.append(f"지시: 다음 거래일 {name} 몫 현금 전부(적립분 포함)로 {name} 일괄 매수.")
@@ -225,7 +245,15 @@ def build_message(r, prev):
         held = ' + '.join(f"{nm} {ALLOC[k]}%" for k, nm, _, _ in SLEEVES if cur[k] == 'boost')
         cashd = ' · '.join(nm for k, nm, _, _ in SLEEVES if cur[k] == 'defense')
         icon = f"🟡 부분 방어 ({held} 보유, {cashd} 몫 현금)"
+    # v6: 방어 중 자산 전환 지시 (방어 지속 중 국채 추세가 뒤집힌 날 1회)
+    if n_def > 0 and prev_asset is not None and prev_asset != asset_key \
+            and any((prev or {}).get(k) == 'defense' for k in cur):
+        lines.append(f"🔔 <b>방어자산 전환</b> — 다음 거래일 방어금을 {asset_txt}(으)로 이동.")
+        lines.append('')
     lines.append(f"<b>VOO·QQQM 신호</b> — {icon}")
+    if n_def > 0:
+        gap_txt = '' if r.get('ief_gap') is None else ' (IEF 200일선 %+.1f%%)' % r['ief_gap']
+        lines.append(f"방어자산: {asset_txt}{gap_txt}")
 
     # 슬리브별 추세 leg
     for key, name, _, idx_name in SLEEVES:
@@ -314,10 +342,17 @@ def main():
     try:
         idx_map = {k: fetch_index(sym) for k, _, sym, _ in SLEEVES}
         hy = fetch_hy()
-        r = compute(idx_map, hy)
+        try:
+            ief = fetch_index('IEF')     # v6 방어자산 추세부 — 실패해도 신호는 진행(방어=현금 폴백)
+        except Exception as _ie:
+            log(f'IEF 조회 실패(방어=현금 폴백): {_ie}')
+            ief = None
+        r = compute(idx_map, hy, ief)
         prev = {}
+        saved_all = {}
         if STATE_FILE.exists():
-            saved = json.loads(STATE_FILE.read_text(encoding='utf-8')).get('state')
+            saved_all = json.loads(STATE_FILE.read_text(encoding='utf-8'))
+            saved = saved_all.get('state')
             if isinstance(saved, dict):
                 prev = saved
             elif isinstance(saved, str):
@@ -326,13 +361,16 @@ def main():
             # v3 상태키 호환: qld -> qqqm (신호 소스 동일 = 상태 승계, 전환 배너 오발 방지)
             if 'qld' in prev and 'qqqm' not in prev:
                 prev['qqqm'] = prev.pop('qld')
+            if saved_all.get('def_asset'):
+                prev['_def_asset'] = saved_all['def_asset']
         cur, msg = build_message(r, prev)
         if dry:
             print(msg)
         else:
             send_telegram(msg)
             STATE_FILE.write_text(json.dumps(
-                {'state': cur, 'date': str(r['voo']['px_date'].date()),
+                {'state': cur, 'def_asset': def_asset(r)[0],
+                 'date': str(r['voo']['px_date'].date()),
                  'updated': datetime.now().isoformat()}, ensure_ascii=False), encoding='utf-8')
             log(f"발송 완료: {cur} (지수 {r['voo']['px_date']:%m/%d})")
     except Exception as e:
