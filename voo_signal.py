@@ -1,7 +1,13 @@
 # -*- coding: utf-8 -*-
-"""VOO 50% + QQQM 50% MA+HY 신호 엔진 (독립 시스템)
+"""QQQM 100% MA+HY 신호 엔진 (독립 시스템)
 
-전략 (v1 VOO 단독 -> v2 70/30 QQQM -> v3 08-17 QLD -> v4 09-13 QQQM 복귀 -> v5 09-13 50/50):
+전략 (v1 VOO 단독 -> v2 70/30 QQQM -> v3 08-17 QLD -> v4 09-13 QQQM 복귀 -> v5 09-13 50/50 -> v6 IEF 추세부
+      -> v7 2026-11-23 QQQM 100% + 방어 = 달러 발행어음):
+  v7 = 슬리브를 QQQM(나스닥100) 하나로. 신호 숫자(200일선 15일 · HY 126일 저점 +1.0%p 5일 ·
+  복귀 15일/20일) 변경 0. 방어자산은 46단계 판정(research/STAGE46_defense_asset.md: v6 IEF 추세부의
+  세후 도달 +4.2%p < 사전 기준 +5%p) → 달러 수시형 발행어음 100%(DEF_IEF=False, IEF 코드는 보존).
+  근거 = research/RESULTS_2026_11_09.md(1~46단계, 1999-04~ 1배 CAGR 14.1%/MDD -18.4%/Calmar 0.77).
+  HY 자료가 지수보다 3영업일 이상 늦으면 메시지에 경고. 아래 v1~v6 설명은 역사 기록.
   v5 = 사용자 확정 50/50 (v4와 같은 날). 판정 기준 = 위험조정(Calmar): QQQM 50% = 격자
   고원(40~80%) 내 최고점 0.82 + MDD 전 구간 최소 -15.0% (CAGR 12.27%). 근거 격자 =
   research/QQQ_MIX_STUDY_2026_08_08.md, 상세·경고 = research/DECISION_5050_2026_09_13.md.
@@ -51,7 +57,7 @@ STATE_FILE = BASE / 'last_state.json'
 LOG_FILE = BASE / 'voo_signal.log'
 
 # ---- 전략 파라미터 (백테스트 검증값, 변경 금지) ----
-ALLOC = {'voo': 50, 'qqqm': 50}  # 표시용 목표 비중(%) — v5 2026-09-13
+ALLOC = {'qqqm': 100}  # 표시용 목표 비중(%) — v7 2026-11-23
 MA_PERIOD = 200
 MA_CONFIRM = 15          # 진입/복귀 대칭 (두 슬리브 동일 규칙)
 HY_MARGIN = 1.0          # 6개월 최저 대비 +%p
@@ -59,7 +65,13 @@ HY_TROUGH_WIN = 126      # 거래일 (약 6개월)
 HY_MOM_LAG = 20          # "상승 중" 판정: 20거래일 전 대비
 HY_NE, HY_NX = 5, 20     # 발동 5일 / 해제 20일
 FRED_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2'
-SLEEVES = [('voo', 'VOO', '^GSPC', 'S&P500'), ('qqqm', 'QQQM', '^NDX', '나스닥100')]
+SLEEVES = [('qqqm', 'QQQM', '^NDX', '나스닥100')]
+MAIN = SLEEVES[0][0]
+DEF_IEF = False         # v7: 방어 = 발행어음 100% (True면 v6 IEF 추세부 — 46단계에서 기준 미달)
+HY_LAG_WARN = 3         # HY 마지막 날짜가 지수보다 이 영업일 이상 늦으면 경고(평소 1일 · 공휴일 다음 날 2일)
+# 지수 브리핑(eps-momentum-us)이 읽는 기대치 문구 — 1999-04~ 1배 거치 실측(RESULTS_2026_11_09.md)
+EXPECT_TEXT = ['연평균 기대수익 +14.1% · 최대손실 -18.4%',
+               '<i>1999년부터 27년, 나스닥100 1배 기준</i>']
 
 
 def log(msg):
@@ -155,6 +167,18 @@ def fetch_hy():
     return s
 
 
+def _bday_lag(hy_date, px_date):
+    """HY 마지막 날짜 다음 날 ~ 지수 날짜 사이 평일 수(= 지수보다 몇 영업일 늦은가)."""
+    from datetime import timedelta
+    a, b = hy_date.date(), px_date.date()
+    n = 0
+    while a < b:
+        a += timedelta(days=1)
+        if a.weekday() < 5:
+            n += 1
+    return n
+
+
 def _streak(vals, want):
     n = 0
     for v in reversed(vals):
@@ -182,7 +206,7 @@ def compute(idx_map, hy, ief=None):
         'hy_states': hy_states, 'hy_raw': hy_raw,
         'ief_up': None, 'ief_gap': None,   # v6 방어자산 추세부 (DECISION_V6_DEFENSE_ASSET)
     }
-    if ief is not None and len(ief) >= MA_PERIOD:
+    if DEF_IEF and ief is not None and len(ief) >= MA_PERIOD:
         ief_ma = ief.rolling(MA_PERIOD).mean()
         r['ief_up'] = bool(float(ief.iloc[-1]) > float(ief_ma.iloc[-1]))
         r['ief_gap'] = float((float(ief.iloc[-1]) / float(ief_ma.iloc[-1]) - 1) * 100)
@@ -204,13 +228,14 @@ def compute(idx_map, hy, ief=None):
 
 def def_asset(r):
     """v6 방어자산 판정: ('ief'|'cash', 지시 문구). ief 데이터 없으면 구 동작(현금)."""
-    if r.get('ief_up'):
+    if DEF_IEF and r.get('ief_up'):
         return 'ief', '미국 중기국채(IEF) 50% + 현금 50%'
-    return 'cash', '수시형 발행어음/RP/CMA (현금 100%)'
+    return 'cash', '달러 수시형 발행어음/RP/CMA (현금 100%)'
 
 
 def build_message(r, prev):
-    """prev = {'voo': 'boost'|'defense'|None, 'qqqm': ..., '_def_asset': 'ief'|'cash'(선택)}"""
+    """prev = {'qqqm': 'boost'|'defense'|None, '_def_asset': 'ief'|'cash'(선택)}
+    이전 상태에 없는 키(슬리브 구성이 바뀐 첫날)는 전환 배너 없이 넘어간다."""
     prev = dict(prev) if prev else {}
     prev_asset = prev.pop('_def_asset', None)
     cur = {k: ('defense' if r[k]['defense'] else 'boost') for k, _, _, _ in SLEEVES}
@@ -250,7 +275,7 @@ def build_message(r, prev):
             and any((prev or {}).get(k) == 'defense' for k in cur):
         lines.append(f"🔔 <b>방어자산 전환</b> — 다음 거래일 방어금을 {asset_txt}(으)로 이동.")
         lines.append('')
-    lines.append(f"<b>VOO·QQQM 신호</b> — {icon}")
+    lines.append(f"<b>QQQM 신호</b> — {icon}")
     if n_def > 0:
         gap_txt = '' if r.get('ief_gap') is None else ' (IEF 200일선 %+.1f%%)' % r['ief_gap']
         lines.append(f"방어자산: {asset_txt}{gap_txt}")
@@ -285,7 +310,10 @@ def build_message(r, prev):
             t += ' — 정상'
     lines.append(f"신용(공용): {t}")
 
-    px_date = r['voo']['px_date']
+    px_date = r[MAIN]['px_date']
+    lag = _bday_lag(r['hy_date'], px_date)
+    if lag >= HY_LAG_WARN:
+        lines.append(f"⚠️ HY 데이터가 지수보다 {lag}영업일 늦음(HY {r['hy_date']:%m/%d} · 지수 {px_date:%m/%d}) — 신용 신호가 늦게 반영될 수 있음, FRED 확인")
     lines.append(f"<i>데이터: 지수 {px_date:%m/%d} · HY {r['hy_date']:%m/%d}(1일지연 정상)</i>")
     return cur, '\n'.join(lines)
 
@@ -342,11 +370,13 @@ def main():
     try:
         idx_map = {k: fetch_index(sym) for k, _, sym, _ in SLEEVES}
         hy = fetch_hy()
-        try:
-            ief = fetch_index('IEF')     # v6 방어자산 추세부 — 실패해도 신호는 진행(방어=현금 폴백)
-        except Exception as _ie:
-            log(f'IEF 조회 실패(방어=현금 폴백): {_ie}')
-            ief = None
+        ief = None
+        if DEF_IEF:
+            try:
+                ief = fetch_index('IEF')     # v6 방어자산 추세부 — 실패해도 신호는 진행(방어=현금 폴백)
+            except Exception as _ie:
+                log(f'IEF 조회 실패(방어=현금 폴백): {_ie}')
+                ief = None
         r = compute(idx_map, hy, ief)
         prev = {}
         saved_all = {}
@@ -370,11 +400,11 @@ def main():
             send_telegram(msg)
             STATE_FILE.write_text(json.dumps(
                 {'state': cur, 'def_asset': def_asset(r)[0],
-                 'date': str(r['voo']['px_date'].date()),
+                 'date': str(r[MAIN]['px_date'].date()),
                  'updated': datetime.now().isoformat()}, ensure_ascii=False), encoding='utf-8')
-            log(f"발송 완료: {cur} (지수 {r['voo']['px_date']:%m/%d})")
+            log(f"발송 완료: {cur} (지수 {r[MAIN]['px_date']:%m/%d})")
     except Exception as e:
-        err = f"⚠️ VOO·QQQM 신호 계산 실패 — 어제 상태 유지하고 수동 확인 필요\n{type(e).__name__}: {e}"
+        err = f"⚠️ QQQM 신호 계산 실패 — 어제 상태 유지하고 수동 확인 필요\n{type(e).__name__}: {e}"
         log(f"ERROR: {traceback.format_exc()}")
         if not dry:
             try:
