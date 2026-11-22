@@ -346,6 +346,7 @@
 - VOO 상대모멘텀 스위치 0.54~0.68 · 혼합 글라이드 (f4258d7)
 - US 주식+ETF 블렌드 (US_2026-05 · bf0e7de) · 2슬롯 2x/3x 비중 (US_2026-06 · 8f9c52a)
 - KR 개별+ETF 블렌딩 "MDD −1.2%p only" · ETF 단독 −55~80% (KR_2026-05 · 0866554) · 점수격차 비중 3.77 < 4.59 (KR_2026-07 · 96e7ffb)
+- 보유 비율: 47단계로 종결 (QQQM 100% vs VOO 50 + QQQM 50 · 세후 도달 +10.2%p · 504일 블록 +9.2%p · 사전 등록 4개 통과, research/STAGE47_allocation_h2h.md)
 
 **옛 연구 (LOCAL_SOURCES)**
 - E1 Hidden Volume(CAGR −0.8~−2.7%) · E2 Rotation Spread("Noise가 Signal보다 크다") · E4 VR≥3(MDD −98.33%) · E5 96조합 · E6 수급 필터 · E7 · E8 손절 · E9 300+ 조합(★☆☆☆☆) · E10 1일 보유(Alpha Decay) · E11 5일 매집 · E12 20일 누적수급 · E13 시장 필터 신호 0건 (LOCAL_SOURCES 실험 표)
