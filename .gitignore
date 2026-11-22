@@ -3,3 +3,6 @@ voo_signal.log
 __pycache__/
 *.tmp
 task_run.log
+# 연구 가격·지표 캐시와 결과 csv (로컬 보관, 커밋 안 함)
+research/data/
+research/*.csv

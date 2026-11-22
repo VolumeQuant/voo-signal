@@ -1,0 +1,717 @@
+{
+ "rules": [
+  "T0 현행 15일 연속",
+  "T1 깊이 X=2",
+  "T1 깊이 X=3",
+  "T1 깊이 X=5",
+  "T1 깊이 X=8",
+  "T1 깊이 X=12",
+  "T2 15일 OR 깊이 X=3",
+  "T2 15일 OR 깊이 X=5",
+  "T2 15일 OR 깊이 X=8",
+  "T2 15일 OR 깊이 X=12",
+  "T3 속도 N=5,X=8",
+  "T3 속도 N=10,X=8",
+  "T3 속도 N=20,X=8",
+  "T3 속도 N=10,X=5",
+  "T3 속도 N=10,X=12",
+  "T4 15일 OR 속도 N=10,X=8",
+  "T5 비연속 M=18,N=15",
+  "T5 비연속 M=20,N=15",
+  "T5 비연속 M=25,N=15",
+  "T5 비연속 M=30,N=15",
+  "T5 비연속 M=40,N=15",
+  "T5 비연속 M=30,N=10",
+  "T5 비연속 M=30,N=12",
+  "T5 비연속 M=30,N=18",
+  "T6 기울기 L=10,d=5",
+  "T6 기울기 L=20,d=5",
+  "T6 기울기 L=60,d=5",
+  "T6 기울기 L=120,d=5",
+  "T6 기울기 L=120,d=8",
+  "T6 기울기 L=120,d=10"
+ ],
+ "axes": [
+  {
+   "title": "T1 깊이 X (종가 ≤ MA200×(1−X%))",
+   "vals": [
+    2,
+    3,
+    5,
+    8,
+    12
+   ],
+   "shapes": {
+    "SPY": "혼합",
+    "QQQ": "봉우리"
+   },
+   "best": "T1 깊이 X=3",
+   "ext": "최선이 격자 아래 끝 → 2 확장"
+  },
+  {
+   "title": "T2 혼합A = 15일 연속 OR 깊이 X",
+   "vals": [
+    3,
+    5,
+    8,
+    12
+   ],
+   "shapes": {
+    "SPY": "고원",
+    "QQQ": "혼합"
+   },
+   "best": "T2 15일 OR 깊이 X=8",
+   "ext": ""
+  },
+  {
+   "title": "T3 속도 1축 N (X=8 고정)",
+   "vals": [
+    5,
+    10,
+    20
+   ],
+   "shapes": {
+    "SPY": "단조(값이 클수록 좋음)",
+    "QQQ": "봉우리"
+   },
+   "best": "T3 속도 N=10,X=8",
+   "ext": ""
+  },
+  {
+   "title": "T3 속도 2축 X (N=10 최선 고정)",
+   "vals": [
+    5,
+    8,
+    12
+   ],
+   "shapes": {
+    "SPY": "단조(값이 작을수록 좋음)",
+    "QQQ": "봉우리"
+   },
+   "best": "T3 속도 N=10,X=8",
+   "ext": ""
+  },
+  {
+   "title": "T5 비연속 1축 M (N=15 고정)",
+   "vals": [
+    18,
+    20,
+    25,
+    30,
+    40
+   ],
+   "shapes": {
+    "SPY": "고원",
+    "QQQ": "고원"
+   },
+   "best": "T5 비연속 M=30,N=15",
+   "ext": "최선이 격자 위 끝 → 40 확장"
+  },
+  {
+   "title": "T5 비연속 2축 N (M=30 최선 고정)",
+   "vals": [
+    10,
+    12,
+    15,
+    18
+   ],
+   "shapes": {
+    "SPY": "봉우리",
+    "QQQ": "봉우리"
+   },
+   "best": "T5 비연속 M=30,N=15",
+   "ext": "최선이 격자 위 끝 → 18 확장"
+  },
+  {
+   "title": "T6 기울기 1축 L (d=5 고정)",
+   "vals": [
+    10,
+    20,
+    60,
+    120
+   ],
+   "shapes": {
+    "SPY": "고원",
+    "QQQ": "단조(값이 클수록 좋음)"
+   },
+   "best": "T6 기울기 L=120,d=5",
+   "ext": "최선이 격자 위 끝 → 120 확장"
+  },
+  {
+   "title": "T6 기울기 2축 d (L=120 최선 고정)",
+   "vals": [
+    5,
+    8,
+    10
+   ],
+   "shapes": {
+    "SPY": "고원",
+    "QQQ": "고원"
+   },
+   "best": "T6 기울기 L=120,d=10",
+   "ext": "최선이 격자 위 끝 → 10 확장"
+  }
+ ],
+ "cands_A": [],
+ "cands_B": [],
+ "b_flip": [],
+ "judge": {
+  "T1 깊이 X=2": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -1.191268284988678,
+    "QQQ": 0.4273947673352707
+   }
+  },
+  "T1 깊이 X=3": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -2.2482638111570585,
+    "QQQ": -0.30830437066962646
+   }
+  },
+  "T1 깊이 X=5": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -7.432248243196327,
+    "QQQ": -1.1318704839461458
+   }
+  },
+  "T1 깊이 X=8": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -8.817598082678717,
+    "QQQ": -5.276611564931239
+   }
+  },
+  "T1 깊이 X=12": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    true
+   ],
+   "imp": {
+    "SPY": -7.762144910586471,
+    "QQQ": -9.13219956602196
+   }
+  },
+  "T2 15일 OR 깊이 X=3": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -2.0142374030509282,
+    "QQQ": 0.03963778959755748
+   }
+  },
+  "T2 15일 OR 깊이 X=5": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -1.9731050919384652,
+    "QQQ": -1.0978642509592185
+   }
+  },
+  "T2 15일 OR 깊이 X=8": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "imp": {
+    "SPY": -2.8344958006068066,
+    "QQQ": 0.0
+   }
+  },
+  "T2 15일 OR 깊이 X=12": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    true,
+    false,
+    true
+   ],
+   "imp": {
+    "SPY": -2.8344958006068066,
+    "QQQ": 0.0
+   }
+  },
+  "T3 속도 N=5,X=8": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -6.180839849384901,
+    "QQQ": -11.320775189381399
+   }
+  },
+  "T3 속도 N=10,X=8": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    true,
+    true,
+    false,
+    true,
+    false
+   ],
+   "imp": {
+    "SPY": -6.040319025429596,
+    "QQQ": 0.004036692999437319
+   }
+  },
+  "T3 속도 N=20,X=8": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    true,
+    false,
+    true
+   ],
+   "imp": {
+    "SPY": -3.086426073808429,
+    "QQQ": -0.4896551012654793
+   }
+  },
+  "T3 속도 N=10,X=5": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -1.6590516705210612,
+    "QQQ": 0.7664590997091603
+   }
+  },
+  "T3 속도 N=10,X=12": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -11.56228272722033,
+    "QQQ": -12.737111996952017
+   }
+  },
+  "T4 15일 OR 속도 N=10,X=8": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "imp": {
+    "SPY": -1.0888060710478098,
+    "QQQ": 0.6712892791998992
+   }
+  },
+  "T5 비연속 M=18,N=15": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -1.077028592365642,
+    "QQQ": -0.15813554296074117
+   }
+  },
+  "T5 비연속 M=20,N=15": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -1.0038421175481593,
+    "QQQ": -0.36279193087268014
+   }
+  },
+  "T5 비연속 M=25,N=15": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -1.0038421175481593,
+    "QQQ": -0.36279193087268014
+   }
+  },
+  "T5 비연속 M=30,N=15": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -1.0038421175481593,
+    "QQQ": -0.13429886672082225
+   }
+  },
+  "T5 비연속 M=40,N=15": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    true,
+    true,
+    true,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -1.0038421175481593,
+    "QQQ": -0.13429886672082225
+   }
+  },
+  "T5 비연속 M=30,N=10": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    true,
+    true,
+    false,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": 0.35940681798190544,
+    "QQQ": 1.4740424447674816
+   }
+  },
+  "T5 비연속 M=30,N=12": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": 0.04342115819993553,
+    "QQQ": -0.0654521281641729
+   }
+  },
+  "T5 비연속 M=30,N=18": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": -2.0785787726286307,
+    "QQQ": -1.2670518800282082
+   }
+  },
+  "T6 기울기 L=10,d=5": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": 0.0,
+    "QQQ": 0.15813554296074117
+   }
+  },
+  "T6 기울기 L=20,d=5": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "imp": {
+    "SPY": 1.1973376508814026,
+    "QQQ": 0.0
+   }
+  },
+  "T6 기울기 L=60,d=5": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    true
+   ],
+   "imp": {
+    "SPY": 0.43921944526666423,
+    "QQQ": 0.0
+   }
+  },
+  "T6 기울기 L=120,d=5": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    true
+   ],
+   "imp": {
+    "SPY": 0.43921944526666423,
+    "QQQ": 0.0
+   }
+  },
+  "T6 기울기 L=120,d=8": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    true
+   ],
+   "imp": {
+    "SPY": 0.0,
+    "QQQ": 0.0
+   }
+  },
+  "T6 기울기 L=120,d=10": {
+   "A": false,
+   "B": {
+    "3": false,
+    "5": false,
+    "8": false
+   },
+   "p": [
+    false,
+    true,
+    false,
+    false,
+    true
+   ],
+   "imp": {
+    "SPY": 0.0,
+    "QQQ": 0.0
+   }
+  }
+ },
+ "check": [
+  "T5 M=15,N=15 == T0: 일치",
+  "T6 d=15 (L=20) == T0: 일치",
+  "T2 X=99 == T0: 일치",
+  "T4 X=99 (N=10) == T0: 일치"
+ ]
+}
