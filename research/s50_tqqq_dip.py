@@ -410,7 +410,11 @@ if __name__ == '__main__':
         STEP4[sk] = {'m': m, 'seg': seg(eq, D(1999, 4, 1), D(2006, 6, 30)), 'dca': {'worst': min(v), 'p10': q(v, .1), 'p50': q(v, .5)}}
     # ---------------------------------------------------------------- 세후 부트스트랩 (1999~ 합성 풀)
     blocks()
-    cells_ = [(sk, *PICK[sk][0], sk == 'S2') for sk in ('S1', 'S2')]
+    cells_ = [(sk, *PICK[sk][0], sk == 'S2') for sk in ('S1', 'S2')] + [('S1r', 50, 1.0, False), ('S2r', 50, 1.0, True)]
+    for sk in ('S1r', 'S2r'):
+        m, eq, sig = cell('p99', 50, 1.0, sk == 'S2r')
+        v = [x for x, _ in dca_windows([to_ds(eq)], (1.0,))]
+        STEP4[sk] = {'m': m, 'seg': seg(eq, D(1999, 4, 1), D(2006, 6, 30)), 'dca': {'worst': min(v), 'p10': q(v, .1), 'p50': q(v, .5)}}
     args = [(i, Lb, cells_) for Lb in (BLOCK, 504) for i in range(NB)]
     if nw > 1:
         with Pool(nw) as pool:
@@ -423,11 +427,11 @@ if __name__ == '__main__':
     for Lb in (BLOCK, 504):
         rs_ = [BR[(i, Lb)] for i in range(NB)]
         BT[Lb] = {}
-        for k in ('A', 'S1', 'S2', 'S1i', 'S2i'):
+        for k in ('A', 'S1', 'S2', 'S1i', 'S2i', 'S1r', 'S2r', 'S1ri', 'S2ri'):
             ev_ = [r[k][0] for r in rs_]
             BT[Lb][k] = {'succ': pr(ev_, lambda z: z >= NEED35), 'below': pr(ev_, lambda z: z < PRIN40), 'p10': q(ev_, .1), 'p50': q(ev_, .5),
                          'l24_50': pr([r[k][2] for r in rs_], lambda z: z <= -0.5)}
-            if k in ('S1', 'S2'):
+            if k in ('S1', 'S2', 'S1r', 'S2r'):
                 BT[Lb][k]['endT_50'] = pr(rs_, lambda r: r[k][4] and r[k][3] <= -0.5)
                 BT[Lb][k]['endT'] = pr(rs_, lambda r: r[k][4])
                 BT[Lb][k]['tshare'] = sum(r[k][5] for r in rs_) / len(rs_)
@@ -513,6 +517,15 @@ if __name__ == '__main__':
         d, r = PICK[sk][0]
         L.append(f"| {sk} | d={d}% · r={r:g} | {pc_(S4['m']['cagr'])} · {pc_(S4['m']['mdd'])} · {f2(S4['m']['calmar'])} | {pc_(S4['seg'])} | {eok(S4['dca']['worst'])} / {eok(S4['dca']['p10'])} / {eok(S4['dca']['p50'])} | "
                  f"**{pc_(b2[sk]['succ'])}** | {pc_(b2[sk]['below'])} | {pc_(b2[sk]['l24_50'])} | {pc_(b2[sk]['endT_50'])} (TQQQ 로 끝 {pc_(b2[sk]['endT'])}) | {pc_(BT[504][sk]['succ'])} · {pc_(BT[504][sk]['below'])} | {pc_(b2[sk + 'i']['succ'])} · {pc_(b2[sk + 'i']['below'])} |")
+    L += ['', '## 보충 (11/23 지시) — 기준 칸 d=50% · r=1.0 세후 부트스트랩 (판정에는 안 씀)', '',
+          '같은 1,000경로 · 같은 세후 엔진. "ISA 는 QQQ 유지" = 실제로 ISA 에서 3배를 살 수 없으므로 ISA 몫은 QQQ(S2 는 8월 룰)로 두고 해외 계좌만 갈아탐. 7년 적립 = 1999~ 합성 실제 경로(세전, 계좌 구분 없음).', '',
+          '| | 도달 (ISA QQQ 유지) | 원금손실 (ISA QQQ 유지) | 도달 · 원금손실 (ISA 도 갈아탐) | 504일 블록 도달 · 원금손실 (ISA 도 갈아탐) | 7년 적립 최악 | 7년 적립 중앙 | 1999-04~ CAGR · MDD · Calmar |',
+          '|---|---|---|---|---|---|---|---|',
+          f"| A 8월 룰 | **{pc_(BT[BLOCK]['A']['succ'])}** | {pc_(BT[BLOCK]['A']['below'])} | {pc_(BT[BLOCK]['A']['succ'])} · {pc_(BT[BLOCK]['A']['below'])} | {pc_(BT[504]['A']['succ'])} · {pc_(BT[504]['A']['below'])} | {eok(DCA_A['worst'])} | {eok(DCA_A['p50'])} | {pc_(mA['cagr'])} · {pc_(mA['mdd'])} · {f2(mA['calmar'])} |"]
+    for sk, nm in (('S1r', 'S1 d=50 · r=1.0'), ('S2r', 'S2 d=50 · r=1.0')):
+        S4, b2 = STEP4[sk], BT[BLOCK]
+        L.append(f"| {nm} | **{pc_(b2[sk + 'i']['succ'])}** | {pc_(b2[sk + 'i']['below'])} | {pc_(b2[sk]['succ'])} · {pc_(b2[sk]['below'])} | {pc_(BT[504][sk]['succ'])} · {pc_(BT[504][sk]['below'])} | "
+                 f"{eok(S4['dca']['worst'])} | {eok(S4['dca']['p50'])} | {pc_(S4['m']['cagr'])} · {pc_(S4['m']['mdd'])} · {f2(S4['m']['calmar'])} |")
     L += ['', '## 판정 항목', '', '| | a 도달 차 (≥ +5%p) | b 원금손실 차 (≤ +2%p) | c 적립 최악 ÷ A (≥ 0.90) | d 고원 1985~ · 2010~ | (보고만) 1999-04~2006-06 MDD − A | 판정 |', '|---|---|---|---|---|---|---|']
     for sk in ('S1', 'S2'):
         J, ok_ = JUD[sk], (lambda b: '통과' if b else '미달')
