@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""QQQM 100% MA+HY 신호 엔진 (독립 시스템)
+"""나스닥 2배(ISA 418660 → 일반계좌 QLD) + 8월 룰 MA+HY 신호 엔진 (독립 시스템)
+
+v8 2026-11-30 사용자 확정: 나스닥 2배 + 8월 룰(근거 research 61 · 62 · 64단계). 신호 계산 · 숫자 · 상태 키('qqqm') 변경 0 —
+  메시지에 나오는 글자만 바꿈(제목 · 할 일 · 적립 시작 전 줄 · EXPECT_TEXT). SLEEVES 이름 'QQQM' 은 eps-momentum-us 가
+  ETF 시세 조회에 쓰므로 그대로 둠. 아래 v7 이전 설명은 역사 기록.
 
 전략 (v1 VOO 단독 -> v2 70/30 QQQM -> v3 08-17 QLD -> v4 09-13 QQQM 복귀 -> v5 09-13 50/50 -> v6 IEF 추세부
       -> v7 2026-11-23 QQQM 100% + 방어 = 달러 발행어음):
@@ -70,8 +74,15 @@ MAIN = SLEEVES[0][0]
 DEF_IEF = False         # v7: 방어 = 발행어음 100% (True면 v6 IEF 추세부 — 46단계에서 기준 미달)
 HY_LAG_WARN = 3         # HY 마지막 날짜가 지수보다 이 영업일 이상 늦으면 경고(평소 1일 · 공휴일 다음 날 2일)
 # 지수 브리핑(eps-momentum-us)이 읽는 기대치 문구 — 1999-04~ 1배 거치 실측(RESULTS_2026_11_09.md)
-EXPECT_TEXT = ['연평균 기대수익 +14.1% · 최대손실 -18.4%',
-               '<i>1999년부터 27년, 나스닥100 1배 기준</i>']
+# v8 2026-11-30: 2배 + 룰 · 부부 ISA 두 계좌 · 7년 적립 세후 부트스트랩 E0(research/STAGE64_two_isa.md: 53.3% · 7.5% · 낙폭 중앙 −37.5%)
+EXPECT_TEXT = ['9.58억 도달 약 53% · 원금손실 약 8% · 7년 중 보통 낙폭 −38%']
+TITLE = '나스닥 2배 신호'
+ACCUM_START_TEXT = '적립 시작 전(2027-01부터) · 들고 있는 것 없음'
+ACCUM_START_UNTIL = '2026-12-31'   # 이 날(한국 날짜)까지 메시지 맨 위에 ACCUM_START_TEXT
+TODO = {'hold': '보유 유지 · 이번 달 적립: 내 ISA·아내 ISA → 418660, 한도 넘는 돈 → 일반계좌 QLD',
+        'sell': '내일 전량 매도 · ISA 418660 → 원화 현금 / 일반계좌 QLD → 달러 현금(발행어음)',
+        'def': '방어 유지 · 이번 달 적립금은 현금으로 모아두기(ISA 원화, 일반계좌 달러)',
+        'buy': '내일 전량 재매수 · 모아둔 현금 전부 ISA 418660 / 일반계좌 QLD'}
 
 
 def log(msg):
@@ -233,71 +244,69 @@ def def_asset(r):
     return 'cash', '달러 수시형 발행어음/RP/CMA (현금 100%)'
 
 
-def build_message(r, prev):
+def _kst_today():
+    from datetime import timezone, timedelta
+    return datetime.now(timezone(timedelta(hours=9))).strftime('%Y-%m-%d')
+
+
+def build_message(r, prev, today=None):
     """prev = {'qqqm': 'boost'|'defense'|None, '_def_asset': 'ief'|'cash'(선택)}
-    이전 상태에 없는 키(슬리브 구성이 바뀐 첫날)는 전환 배너 없이 넘어간다."""
+    이전 상태에 없는 키(슬리브 구성이 바뀐 첫날)는 전환 줄 없이 넘어간다. today = 한국 날짜 'YYYY-MM-DD'(시험용 · 없으면 지금)."""
     prev = dict(prev) if prev else {}
     prev_asset = prev.pop('_def_asset', None)
     cur = {k: ('defense' if r[k]['defense'] else 'boost') for k, _, _, _ in SLEEVES}
     asset_key, asset_txt = def_asset(r)
     lines = []
+    if (today or _kst_today()) <= ACCUM_START_UNTIL:
+        lines.append(ACCUM_START_TEXT)
 
-    # 슬리브별 전환 배너
-    for key, name, _, idx_name in SLEEVES:
-        pv = prev.get(key) if prev else None
-        if pv is not None and cur[key] != pv:
-            if cur[key] == 'defense':
-                why = []
-                if r[key]['ma_def']:
-                    why.append(f"{idx_name} 200일선 이탈 15일 확정")
-                if r['hy_def']:
-                    why.append('신용 스프레드 경보 확정')
-                lines.append(f"🚨🚨 <b>{name} 방어 전환 — {name} 전량 매도</b> 🚨🚨")
-                lines.append(f"사유: {' + '.join(why)}")
-                lines.append(f"지시: 다음 거래일 {name} 전량 매도 → {asset_txt}.")
-                lines.append(f"{name} 몫의 월 적립도 같은 방어자산에 적립.")
-            else:
-                lines.append(f"✅✅ <b>{name} 공격 복귀 — {name} 전량 매수</b> ✅✅")
-                lines.append(f"지시: 다음 거래일 {name} 몫 현금 전부(적립분 포함)로 {name} 일괄 매수.")
-            lines.append('')
-
-    n_def = sum(1 for k in cur if cur[k] == 'defense')
-    if n_def == 0:
-        icon = '🟢 공격 (' + ' + '.join(f"{nm} {ALLOC[k]}%" for k, nm, _, _ in SLEEVES) + ')'
-    elif n_def == len(cur):
-        icon = '🔴 전량 방어 (현금 100%)'
+    d = r[MAIN]
+    pv = prev.get(MAIN)
+    gap_pct = (d['px_now'] / d['ma_now'] - 1) * 100
+    hy_gap = r['hy_now'] - r['hy_trough']
+    if pv is not None and cur[MAIN] != pv:
+        if cur[MAIN] == 'defense':
+            why = []
+            if d['ma_def']:
+                why.append(f"나스닥100 200일선 {gap_pct:+.1f}%, {d['below_streak']}일 연속 아래")
+            if r['hy_def']:
+                why.append(f"HY +{hy_gap:.2f}%p (126일 저점 대비), {r['hy_raw_streak']}일 연속")
+            lines.append(f"<b>{TITLE} — 방어 전환</b>")
+            lines.append(f"이유: {' + '.join(why)}")
+            lines.append(f"할 일: {TODO['sell']}")
+        else:
+            lines.append(f"<b>{TITLE} — 재매수 전환</b>")
+            lines.append(f"이유: 나스닥100 200일선 {gap_pct:+.1f}%, {d['above_streak']}일 연속 위 + HY 경보 해소 {r['hy_clear_streak']}일 연속")
+            lines.append(f"할 일: {TODO['buy']}")
+    elif cur[MAIN] == 'defense':
+        lines.append(f"<b>{TITLE} — 방어 중</b>")
+        lines.append(f"할 일: {TODO['def']}")
     else:
-        held = ' + '.join(f"{nm} {ALLOC[k]}%" for k, nm, _, _ in SLEEVES if cur[k] == 'boost')
-        cashd = ' · '.join(nm for k, nm, _, _ in SLEEVES if cur[k] == 'defense')
-        icon = f"🟡 부분 방어 ({held} 보유, {cashd} 몫 현금)"
-    # v6: 방어 중 자산 전환 지시 (방어 지속 중 국채 추세가 뒤집힌 날 1회)
-    if n_def > 0 and prev_asset is not None and prev_asset != asset_key \
-            and any((prev or {}).get(k) == 'defense' for k in cur):
+        lines.append(f"<b>{TITLE} — 보유 중</b>")
+        lines.append(f"할 일: {TODO['hold']}")
+    lines.append('')
+    # v6: 방어 중 자산 전환 지시 (DEF_IEF=True 일 때만 쓰임 · v7~ 꺼짐)
+    if cur[MAIN] == 'defense' and prev_asset is not None and prev_asset != asset_key and pv == 'defense':
         lines.append(f"🔔 <b>방어자산 전환</b> — 다음 거래일 방어금을 {asset_txt}(으)로 이동.")
         lines.append('')
-    lines.append(f"<b>QQQM 신호</b> — {icon}")
-    if n_def > 0:
+    if cur[MAIN] == 'defense' and asset_key == 'ief':
         gap_txt = '' if r.get('ief_gap') is None else ' (IEF 200일선 %+.1f%%)' % r['ief_gap']
         lines.append(f"방어자산: {asset_txt}{gap_txt}")
 
-    # 슬리브별 추세 leg
-    for key, name, _, idx_name in SLEEVES:
-        d = r[key]
-        gap_pct = (d['px_now'] / d['ma_now'] - 1) * 100
-        if d['ma_def']:
-            t = f"200일선 {gap_pct:+.1f}% — 방어 중"
-            if d['above_streak'] > 0:
-                t += f", 회복 {d['above_streak']}/{MA_CONFIRM}일"
+    # 추세 leg
+    if d['ma_def']:
+        t = f"200일선 {gap_pct:+.1f}% — 방어 중"
+        if d['above_streak'] > 0:
+            t += f", 회복 {d['above_streak']}/{MA_CONFIRM}일"
+    else:
+        t = f"200일선 {gap_pct:+.1f}%"
+        if d['below_streak'] > 0:
+            t += f" — ⚠️이탈 {d['below_streak']}/{MA_CONFIRM}일째"
         else:
-            t = f"200일선 {gap_pct:+.1f}%"
-            if d['below_streak'] > 0:
-                t += f" — ⚠️이탈 {d['below_streak']}/{MA_CONFIRM}일째"
-            else:
-                t += ' — 정상'
-        lines.append(f"추세 {name}({idx_name}): {t}")
+            t += ' — 정상'
+    lines.append(f"추세 나스닥100: {t}")
 
-    # 신용 leg (공용)
-    hy_gap = r['hy_now'] - r['hy_trough']
+    # 신용 leg
     if r['hy_def']:
         t = f"HY {r['hy_now']:.2f}% (저점+{hy_gap:.2f}%p) — 방어 중"
         if r['hy_clear_streak'] > 0:
@@ -308,9 +317,9 @@ def build_message(r, prev):
             t += f" — ⚠️발동 {r['hy_raw_streak']}/{HY_NE}일째"
         else:
             t += ' — 정상'
-    lines.append(f"신용(공용): {t}")
+    lines.append(f"신용: {t}")
 
-    px_date = r[MAIN]['px_date']
+    px_date = d['px_date']
     lag = _bday_lag(r['hy_date'], px_date)
     if lag >= HY_LAG_WARN:
         lines.append(f"⚠️ HY 데이터가 지수보다 {lag}영업일 늦음(HY {r['hy_date']:%m/%d} · 지수 {px_date:%m/%d}) — 신용 신호가 늦게 반영될 수 있음, FRED 확인")
@@ -404,7 +413,7 @@ def main():
                  'updated': datetime.now().isoformat()}, ensure_ascii=False), encoding='utf-8')
             log(f"발송 완료: {cur} (지수 {r[MAIN]['px_date']:%m/%d})")
     except Exception as e:
-        err = f"⚠️ QQQM 신호 계산 실패 — 어제 상태 유지하고 수동 확인 필요\n{type(e).__name__}: {e}"
+        err = f"⚠️ {TITLE} 계산 실패 — 어제 상태 유지하고 수동 확인 필요\n{type(e).__name__}: {e}"
         log(f"ERROR: {traceback.format_exc()}")
         if not dry:
             try:

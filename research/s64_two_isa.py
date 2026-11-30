@@ -58,10 +58,11 @@ def task(arg):
     out = {}
     for L in (1, 2):
         w = L - 1.0
-        o = eng_d62(P, ci, HS4, f2, YRB, MAYB, SC40, K0, E33, kr=kr, w=w, ev_t=E33)
-        t2 = eng_d(P, ci, HS4, f2, YRB, MAYB, SC40, K0, E33, kr=kr, w=w, ev_t=E33)
-        me = eng_d(P, ci, HS4, f2, YRB, MAYB, SC40, K0, E33, kr=kr, acc=[ACC_ME], w=w, ev_t=E33)
+        o = eng_d62(P, ci, HS4, f2, YRB, MAYB, SC40, K0, E33, kr=kr, w=w, ev_t=E33, track=True)
+        t2 = eng_d(P, ci, HS4, f2, YRB, MAYB, SC40, K0, E33, kr=kr, w=w, ev_t=E33, track=True)
+        me = eng_d(P, ci, HS4, f2, YRB, MAYB, SC40, K0, E33, kr=kr, acc=[ACC_ME], w=w, ev_t=E33, track=True)
         out[L] = {'old': o['at'], 'two': t2['at'], 'me': me['at']}
+        out[(L, 'mdd')] = {'old': o['mdd'], 'two': t2['mdd'], 'me': me['mdd']}
         if pid < 20:
             if DEP2 is None:
                 DEP2 = acc_deposits(ACC_DEFAULT)
@@ -86,7 +87,7 @@ if __name__ == '__main__':
 
     def agg(e, L, c):
         v = [BR[(e, i)][L][c] for i in range(NB)]
-        return {'succ': sum(1 for z in v if z >= NEED35) / NB, 'below': sum(1 for z in v if z < PRIN) / NB, 'med': q(v, .5)}
+        return {'succ': sum(1 for z in v if z >= NEED35) / NB, 'below': sum(1 for z in v if z < PRIN) / NB, 'med': q(v, .5), 'mdd50': q([BR[(e, i)][(L, 'mdd')][c] for i in range(NB)], .5)}
 
     G = {(e, L, c): agg(e, L, c) for e in EK for L in (1, 2) for c in CFG}
     nchk = min(NB, 20)
@@ -123,6 +124,9 @@ if __name__ == '__main__':
     for e in EK:
         for L in (2, 1):
             L_.append(f"| {EN[e]} | {L}배+룰 | " + ' | '.join(f"{pc(G[(e, L, c)]['succ'])}% · {pc(G[(e, L, c)]['below'])}% · {ek(G[(e, L, c)]['med'])}" for c in CFG) + ' |')
+    L_ += ['', '7년 중 낙폭 중앙값(적립 반영 세후 평가의 7년 최대 낙폭, 경로 중앙값 · 62단계 표의 낙폭 열과 같은 정의 · 메시지 기대값 문구용으로 덧붙임):', '']
+    for e in EK:
+        L_.append(f"- {e}: " + ' · '.join(f"{L}배+룰 " + ' / '.join(f"{CN[c]} {G[(e, L, c)]['mdd50']*100:.1f}%" for c in CFG) for L in (2, 1)))
     L_ += ['', '## 2. 해마다 입금(만 원)', '', '| 해 | 적립 | 내 ISA | 아내 ISA | 일반계좌 |', '|---|---|---|---|---|']
     for y in sorted(yt):
         a, b = us[0].get(y, 0.0), us[1].get(y, 0.0)
