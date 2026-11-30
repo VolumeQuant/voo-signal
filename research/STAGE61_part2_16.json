@@ -1,0 +1,328 @@
+{
+ "out": {
+  "E0": {
+   "N_best": 20,
+   "st_best": 20,
+   "res": {
+    "N=10 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=20 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=60 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=20 σ=12": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": false
+     },
+     "all": false
+    },
+    "N=20 σ=20": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": true,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    }
+   },
+   "cands": []
+  },
+  "E1": {
+   "N_best": 20,
+   "st_best": 12,
+   "res": {
+    "N=10 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=20 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=60 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=20 σ=12": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": false
+     },
+     "all": false
+    },
+    "N=20 σ=20": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": true,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    }
+   },
+   "cands": []
+  },
+  "E2": {
+   "N_best": 20,
+   "st_best": 20,
+   "res": {
+    "N=10 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=20 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=60 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=20 σ=12": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": false
+     },
+     "all": false
+    },
+    "N=20 σ=20": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": true,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    }
+   },
+   "cands": []
+  },
+  "E3": {
+   "N_best": 20,
+   "st_best": 20,
+   "res": {
+    "N=10 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=20 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=60 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=20 σ=12": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": false
+     },
+     "all": false
+    },
+    "N=20 σ=20": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    }
+   },
+   "cands": []
+  },
+  "E4": {
+   "N_best": 20,
+   "st_best": 20,
+   "res": {
+    "N=10 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=20 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=60 σ=16": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    },
+    "N=20 σ=12": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": false
+     },
+     "all": false
+    },
+    "N=20 σ=20": {
+     "ok": {
+      "1": false,
+      "2": true,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": true
+     },
+     "all": false
+    }
+   },
+   "cands": []
+  }
+ },
+ "test": [
+  {
+   "what": "E0 후보 = 16단계(없음)",
+   "got": "[]",
+   "exp": "[]",
+   "ok": true
+  },
+  {
+   "what": "E0 ① 통과 룰 = 16단계(0)",
+   "got": 0,
+   "exp": 0,
+   "ok": true
+  }
+ ]
+}
