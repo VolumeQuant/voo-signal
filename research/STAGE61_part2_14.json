@@ -1,0 +1,571 @@
+{
+ "out": {
+  "E0": {
+   "res": {
+    "13b 최선 W=0.75,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7118899009185089,
+      "QQQ": 0.686364813488427
+     }
+    },
+    "A W=0.5,d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      true
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.6522102799518936,
+      "QQQ": 0.7103254101390016
+     }
+    },
+    "A W=0.5,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7358274740237175,
+      "QQQ": 0.6026273969601436
+     }
+    },
+    "A W=0.75,d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      true
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.6658189959390731,
+      "QQQ": 0.7177074177091103
+     }
+    },
+    "A W=0.75,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7495946456855915,
+      "QQQ": 0.7026748607217166
+     }
+    },
+    "B d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.6198852295465549,
+      "QQQ": 0.672621578464212
+     }
+    },
+    "B d5": {
+     "p": [
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.6273460019598103,
+      "QQQ": 0.5692544279848848
+     }
+    }
+   },
+   "base": {
+    "SPY": 0.5138250183701073,
+    "QQQ": 0.7333754344148035
+   },
+   "cands": []
+  },
+  "E1": {
+   "res": {
+    "13b 최선 W=0.75,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7701061482407446,
+      "QQQ": 0.6397647682460831
+     }
+    },
+    "A W=0.5,d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7067685443143957,
+      "QQQ": 0.6897710707506451
+     }
+    },
+    "A W=0.5,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7977562905550638,
+      "QQQ": 0.5616830914432241
+     }
+    },
+    "A W=0.75,d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7224919401860997,
+      "QQQ": 0.6909561608109832
+     }
+    },
+    "A W=0.75,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.8136640519503386,
+      "QQQ": 0.6585051920177539
+     }
+    },
+    "B d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7000204936667097,
+      "QQQ": 0.62942152438096
+     }
+    },
+    "B d5": {
+     "p": [
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7901918130380683,
+      "QQQ": 0.531002935888004
+     }
+    }
+   },
+   "base": {
+    "SPY": 0.5560629047543683,
+    "QQQ": 0.6943080766265862
+   },
+   "cands": []
+  },
+  "E2": {
+   "res": {
+    "13b 최선 W=0.75,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7567921215287403,
+      "QQQ": 0.7397339346117559
+     }
+    },
+    "A W=0.5,d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      true
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.693456124075993,
+      "QQQ": 0.7655474544427608
+     }
+    },
+    "A W=0.5,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7823948611692462,
+      "QQQ": 0.649485495248778
+     }
+    },
+    "A W=0.75,d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      true
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7080131287472492,
+      "QQQ": 0.773501349209695
+     }
+    },
+    "A W=0.75,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7971218798944555,
+      "QQQ": 0.7573041326926977
+     }
+    },
+    "B d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.65888552235638,
+      "QQQ": 0.7249161542819753
+     }
+    },
+    "B d5": {
+     "p": [
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.6668469391611626,
+      "QQQ": 0.6135164308251692
+     }
+    }
+   },
+   "base": {
+    "SPY": 0.5462535321431036,
+    "QQQ": 0.7903852544306561
+   },
+   "cands": []
+  },
+  "E3": {
+   "res": {
+    "13b 최선 W=0.75,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.730420857444955,
+      "QQQ": 0.6733543244332518
+     }
+    },
+    "A W=0.5,d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      true
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.6690305816535324,
+      "QQQ": 0.6975685451631252
+     }
+    },
+    "A W=0.5,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7547561964457116,
+      "QQQ": 0.5911998416717215
+     }
+    },
+    "A W=0.75,d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      true
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.6828657784089529,
+      "QQQ": 0.7050474341153409
+     }
+    },
+    "A W=0.75,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.7687525962877542,
+      "QQQ": 0.6898777095301084
+     }
+    },
+    "B d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.6361690483626914,
+      "QQQ": 0.6602359985451715
+     }
+    },
+    "B d5": {
+     "p": [
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.6437786249443771,
+      "QQQ": 0.5585225689752675
+     }
+    }
+   },
+   "base": {
+    "SPY": 0.5271719920871745,
+    "QQQ": 0.7210562701666602
+   },
+   "cands": []
+  },
+  "E4": {
+   "res": {
+    "13b 최선 W=0.75,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.8177941429268033,
+      "QQQ": 0.7495018273074957
+     }
+    },
+    "A W=0.5,d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      true
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.8449183797819505,
+      "QQQ": 0.7613069297687872
+     }
+    },
+    "A W=0.5,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.8449183797819505,
+      "QQQ": 0.6536146343793315
+     }
+    },
+    "A W=0.75,d1": {
+     "p": [
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.8622044980031205,
+      "QQQ": 0.7826391590801569
+     }
+    },
+    "A W=0.75,d5": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.8605197861018887,
+      "QQQ": 0.7667090482280887
+     }
+    },
+    "B d1": {
+     "p": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.6632224677785727,
+      "QQQ": 0.7210839254743318
+     }
+    },
+    "B d5": {
+     "p": [
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "ok": false,
+     "cal": {
+      "SPY": 0.666156433258816,
+      "QQQ": 0.6173581525522266
+     }
+    }
+   },
+   "base": {
+    "SPY": 0.5540443060581751,
+    "QQQ": 0.8003733836347253
+   },
+   "cands": []
+  }
+ },
+ "test": [
+  {
+   "what": "E0 현행 Calmar SPY · QQQ = 14단계 0.51 · 0.73",
+   "got": [
+    0.51,
+    0.73
+   ],
+   "exp": [
+    0.51,
+    0.73
+   ],
+   "ok": true
+  },
+  {
+   "what": "E0 후보 = 14단계(없음)",
+   "got": "[]",
+   "exp": "[]",
+   "ok": true
+  },
+  {
+   "what": "E0 A W=0.75,d5 Calmar SPY · QQQ = 0.75 · 0.70",
+   "got": [
+    0.75,
+    0.7
+   ],
+   "exp": [
+    0.75,
+    0.7
+   ],
+   "ok": true
+  }
+ ]
+}
