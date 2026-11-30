@@ -1,0 +1,250 @@
+{
+ "res": {
+  "E0|1|A": {
+   "da": 0.021999999999999992,
+   "db": 0.147,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E0|1|B": {
+   "da": -0.064,
+   "db": 0.07799999999999999,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E0|2|A": {
+   "da": -0.063,
+   "db": 0.191,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E0|2|B": {
+   "da": -0.09000000000000002,
+   "db": 0.111,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E1|1|A": {
+   "da": 0.093,
+   "db": 0.012000000000000004,
+   "nd": 5,
+   "ok": {
+    "a": true,
+    "b": true,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E1|1|B": {
+   "da": 0.0040000000000000036,
+   "db": 0.027000000000000003,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E1|2|A": {
+   "da": 0.04700000000000004,
+   "db": 0.028999999999999998,
+   "nd": 2,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E1|2|B": {
+   "da": -0.07199999999999995,
+   "db": 0.05,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E2|1|A": {
+   "da": -0.019000000000000017,
+   "db": 0.172,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E2|1|B": {
+   "da": -0.069,
+   "db": 0.079,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E2|2|A": {
+   "da": -0.068,
+   "db": 0.195,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E2|2|B": {
+   "da": -0.09699999999999998,
+   "db": 0.09400000000000001,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E3|1|A": {
+   "da": -0.0030000000000000027,
+   "db": 0.126,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E3|1|B": {
+   "da": -0.038000000000000006,
+   "db": 0.08499999999999999,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E3|2|A": {
+   "da": -0.066,
+   "db": 0.15500000000000003,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E3|2|B": {
+   "da": -0.10599999999999998,
+   "db": 0.10800000000000001,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E4|1|A": {
+   "da": 0.038000000000000006,
+   "db": 0.11099999999999999,
+   "nd": 1,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E4|1|B": {
+   "da": -0.023999999999999994,
+   "db": 0.068,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E4|2|A": {
+   "da": -0.07600000000000007,
+   "db": 0.15099999999999997,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  },
+  "E4|2|B": {
+   "da": -0.10900000000000004,
+   "db": 0.09799999999999999,
+   "nd": 0,
+   "ok": {
+    "a": false,
+    "b": false,
+    "d": false
+   },
+   "need_c": false
+  }
+ },
+ "test": [
+  {
+   "what": "E0 1배 A안 a 도달 차(%p) = 42단계",
+   "got": 2.2,
+   "exp": 2.2,
+   "ok": true
+  },
+  {
+   "what": "E0 1배 B안 a 도달 차(%p) = 42단계",
+   "got": -6.4,
+   "exp": -6.4,
+   "ok": true
+  },
+  {
+   "what": "E0 2배 A안 a 도달 차(%p) = 42단계",
+   "got": -6.3,
+   "exp": -6.3,
+   "ok": true
+  },
+  {
+   "what": "E0 2배 B안 a 도달 차(%p) = 42단계",
+   "got": -9.0,
+   "exp": -9.0,
+   "ok": true
+  }
+ ]
+}
