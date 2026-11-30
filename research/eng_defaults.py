@@ -7,6 +7,7 @@
   ③ ISA 몫(1배 · 2배 버킷) 방어 현금 = 원화 현금(이자 = 한국 3개월 금리 FRED IR3TIB01KRM156N, 58단계 3절 추가 2 의 B 방식) · 일반계좌 몫은 달러 그대로
 엔진 = 57단계 eng 를 두 줄만 고친 사본(연 한도를 해마다 다르게 · 버킷별 현금 지수). 지난 단계 코드는 안 바꿈.
 ★ 64단계부터 eng_d = 부부 ISA 두 계좌(파일 아래 절 · HANDOFF 2-22) · 위 ①~③ 의 한 묶음 엔진은 eng_d62 로 이름이 바뀜.
+★ 65단계부터 아내 ISA = 일반형 · 2026-12 가입 · 2027 4,000만(이월) · 2028~ 2,000만 · 공제 200만(HANDOFF 2-23) · 64단계 아내 ISA(서민형)는 ACC_WIFE64 · ACC_DEFAULT64.
 쓰는 법: from eng_defaults import eng_d, kr_path · 경로마다 kr = kr_path(js, Lb) 를 만들어 eng_d(..., kr=kr) 로 부름(FX None 이면 환율 고정)."""
 import s57_video_ladder as _S57
 from s57_video_ladder import BASE_DIR, DATA, DS, NP, cumidx
@@ -68,11 +69,14 @@ def eng_d62(Pb, CA, hsb, FX, YR, MAY, sched, t0, t1, kr=None, isa=None, isa_cash
 
 # ================================================================ 64단계부터 기본값: 부부 ISA 두 계좌(2026-11-30 사용자 지시)
 #   내 ISA  : 일반형 · 2026-12 가입 · 2026 한도 이월 → 2027 4,000만 · 2028~ 2,000만 · 총 1억 · 비과세 공제 200만
-#   아내 ISA: 서민형 · 2027-01 가입 · 이월 없음 → 2027~ 연 2,000만 · 총 1억 · 비과세 공제 400만
+#   아내 ISA: (65단계부터) 일반형 · 2026-12 가입 · 2026 한도 이월 → 2027 4,000만 · 2028~ 2,000만 · 총 1억 · 비과세 공제 200만
+#            (64단계 값 = 서민형 · 2027-01 가입 · 2027~ 연 2,000만 · 공제 400만 → ACC_WIFE64 · ACC_DEFAULT64 로 남김)
 #   두 계좌 같은 상품(ISA 1배 · 2배 버킷) · 방어 현금 원화. 적립은 내 ISA → 아내 ISA → 일반계좌 순. 세금은 계좌마다 (이익 − 공제) × 9.9%(이익 0 미만이면 0).
 #   계좌별 몫은 ISA 통(버킷 0 · 1 + 현금)을 '좌수'로 나눠 셈: 넣는 날 좌당 값으로 좌수를 받음. 두 계좌가 같은 상품 · 같은 신호 · 같은 비율(w = 0 또는 1)이라 정확함.
 ACC_ME = {'name': '내 ISA', 'y': {'*': 2000e4, 'first': 4000e4}, 'cap': 1e8, 'free': 200e4}
-ACC_WIFE = {'name': '아내 ISA', 'y': {'*': 2000e4}, 'cap': 1e8, 'free': 400e4}
+ACC_WIFE64 = {'name': '아내 ISA(64 서민형)', 'y': {'*': 2000e4}, 'cap': 1e8, 'free': 400e4}
+ACC_DEFAULT64 = [ACC_ME, ACC_WIFE64]
+ACC_WIFE = {'name': '아내 ISA', 'y': {'*': 2000e4, 'first': 4000e4}, 'cap': 1e8, 'free': 200e4}   # 65단계(2026-12-01 사용자 지시)
 ACC_DEFAULT = [ACC_ME, ACC_WIFE]
 _f2 = _f
 _P2 = [('log=None, CAB=None):', 'log=None, CAB=None, ACC=None):'),

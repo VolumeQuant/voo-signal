@@ -10,7 +10,7 @@ import json as _json
 from multiprocessing import Pool
 from s58b_fx2_isa import *
 from s61_leave_one_out import pool61
-from eng_defaults import eng_d, eng_d62, kr_path, ACC_ME, ACC_WIFE, ACC_DEFAULT, acc_resolve
+from eng_defaults import eng_d, eng_d62, kr_path, ACC_ME, ACC_WIFE64 as ACC_WIFE, ACC_DEFAULT64 as ACC_DEFAULT, acc_resolve   # 65단계에서 기본값이 바뀌어 64 값을 이름으로 부름
 
 EK = ['E0', 'E1']
 EN = {'E0': 'E0 원래 풀', 'E1': 'E1 닷컴 뺀 풀'}
@@ -59,7 +59,7 @@ def task(arg):
     for L in (1, 2):
         w = L - 1.0
         o = eng_d62(P, ci, HS4, f2, YRB, MAYB, SC40, K0, E33, kr=kr, w=w, ev_t=E33, track=True)
-        t2 = eng_d(P, ci, HS4, f2, YRB, MAYB, SC40, K0, E33, kr=kr, w=w, ev_t=E33, track=True)
+        t2 = eng_d(P, ci, HS4, f2, YRB, MAYB, SC40, K0, E33, kr=kr, acc=ACC_DEFAULT, w=w, ev_t=E33, track=True)
         me = eng_d(P, ci, HS4, f2, YRB, MAYB, SC40, K0, E33, kr=kr, acc=[ACC_ME], w=w, ev_t=E33, track=True)
         out[L] = {'old': o['at'], 'two': t2['at'], 'me': me['at']}
         out[(L, 'mdd')] = {'old': o['mdd'], 'two': t2['mdd'], 'me': me['mdd']}
