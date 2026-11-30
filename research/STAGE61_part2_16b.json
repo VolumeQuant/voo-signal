@@ -1,0 +1,294 @@
+{
+ "out": {
+  "E0": {
+   "ST": {
+    "^GSPC": [
+     12,
+     16,
+     20
+    ],
+    "^NDX": [
+     20,
+     25,
+     30,
+     35
+    ]
+   },
+   "three": [],
+   "qld": [
+    "낮음",
+    "중간",
+    "높음"
+   ],
+   "rows": [
+    {
+     "seat": "낮음",
+     "sp": 12,
+     "nd": 20,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "중간",
+     "sp": 16,
+     "nd": 25,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "높음",
+     "sp": 20,
+     "nd": 30,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "확장",
+     "sp": null,
+     "nd": 35,
+     "three": null,
+     "qld": false
+    }
+   ],
+   "qld_ok": {
+    "20": "OOOOOO",
+    "25": "OOOOOO",
+    "30": "OOOOOO",
+    "35": "XOOXOO"
+   }
+  },
+  "E1": {
+   "ST": {
+    "^GSPC": [
+     12,
+     16,
+     20
+    ],
+    "^NDX": [
+     20,
+     25,
+     30
+    ]
+   },
+   "three": [],
+   "qld": [
+    "낮음",
+    "중간",
+    "높음"
+   ],
+   "rows": [
+    {
+     "seat": "낮음",
+     "sp": 12,
+     "nd": 20,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "중간",
+     "sp": 16,
+     "nd": 25,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "높음",
+     "sp": 20,
+     "nd": 30,
+     "three": false,
+     "qld": true
+    }
+   ],
+   "qld_ok": {
+    "20": "OOOOOO",
+    "25": "OOOOOO",
+    "30": "OOOOOO"
+   }
+  },
+  "E2": {
+   "ST": {
+    "^GSPC": [
+     12,
+     16,
+     20
+    ],
+    "^NDX": [
+     20,
+     25,
+     30,
+     35
+    ]
+   },
+   "three": [],
+   "qld": [
+    "낮음",
+    "중간",
+    "높음"
+   ],
+   "rows": [
+    {
+     "seat": "낮음",
+     "sp": 12,
+     "nd": 20,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "중간",
+     "sp": 16,
+     "nd": 25,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "높음",
+     "sp": 20,
+     "nd": 30,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "확장",
+     "sp": null,
+     "nd": 35,
+     "three": null,
+     "qld": false
+    }
+   ],
+   "qld_ok": {
+    "20": "OOOOOO",
+    "25": "OOOOOO",
+    "30": "OOOOOO",
+    "35": "XOOXOO"
+   }
+  },
+  "E3": {
+   "ST": {
+    "^GSPC": [
+     12,
+     16,
+     20
+    ],
+    "^NDX": [
+     20,
+     25,
+     30,
+     35
+    ]
+   },
+   "three": [],
+   "qld": [
+    "낮음",
+    "중간",
+    "높음"
+   ],
+   "rows": [
+    {
+     "seat": "낮음",
+     "sp": 12,
+     "nd": 20,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "중간",
+     "sp": 16,
+     "nd": 25,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "높음",
+     "sp": 20,
+     "nd": 30,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "확장",
+     "sp": null,
+     "nd": 35,
+     "three": null,
+     "qld": false
+    }
+   ],
+   "qld_ok": {
+    "20": "OOOOOO",
+    "25": "OOOOOO",
+    "30": "OOOOOO",
+    "35": "XOOXOO"
+   }
+  },
+  "E4": {
+   "ST": {
+    "^GSPC": [
+     12,
+     16,
+     20
+    ],
+    "^NDX": [
+     20,
+     25,
+     30,
+     35
+    ]
+   },
+   "three": [],
+   "qld": [
+    "낮음",
+    "중간",
+    "높음"
+   ],
+   "rows": [
+    {
+     "seat": "낮음",
+     "sp": 12,
+     "nd": 20,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "중간",
+     "sp": 16,
+     "nd": 25,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "높음",
+     "sp": 20,
+     "nd": 30,
+     "three": false,
+     "qld": true
+    },
+    {
+     "seat": "확장",
+     "sp": null,
+     "nd": 35,
+     "three": null,
+     "qld": false
+    }
+   ],
+   "qld_ok": {
+    "20": "OOOOOO",
+    "25": "OOOOOO",
+    "30": "OOOOOO",
+    "35": "XOOXOO"
+   }
+  }
+ },
+ "test": [
+  {
+   "what": "E0 셋 다 후보 = 16b(없음)",
+   "got": "[]",
+   "exp": "[]",
+   "ok": true
+  },
+  {
+   "what": "E0 QLD 만 후보 = 16b(낮음 · 중간 · 높음)",
+   "got": "['낮음', '중간', '높음']",
+   "exp": "['낮음', '중간', '높음']",
+   "ok": true
+  }
+ ]
+}
