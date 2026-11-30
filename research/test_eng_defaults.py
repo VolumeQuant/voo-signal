@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """eng_defaults 시험: ① 옛 설정(연 2,000만 · 총 2억 · 달러 현금)이면 57단계 eng 와 같음 ② 58c B1 줄(원화 현금 · 연 2,000만 · 총 1억)과 같음 ③ 2027 ISA 입금 = 4,000만(이월) · 총 1억에서 멈춤."""
 from s58c_isa_krw import *
-from eng_defaults import eng_x, eng_d, kr_path, ISA_DEFAULT
+from eng_defaults import eng_x, eng_d62 as eng_d, kr_path, ISA_DEFAULT
 from s57_video_ladder import ISA_YEAR, ISA_CAP
 
 blocks()

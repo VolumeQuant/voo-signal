@@ -12,7 +12,7 @@ from multiprocessing import Pool
 from s58b_fx2_isa import *
 from s58c_isa_krw import eng2, krw_cash
 from s61_leave_one_out import pool61, EV
-from eng_defaults import eng_d, kr_path
+from eng_defaults import eng_d62 as eng_d, kr_path
 from s24_lib import ma_states_arr, hy_states_arr
 from s34_lib import CUR7, HYLAG
 

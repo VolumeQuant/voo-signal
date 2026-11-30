@@ -14,7 +14,7 @@ from multiprocessing import Pool
 from s58b_fx2_isa import *
 from s61_leave_one_out import pool61
 import eng_defaults as _ED
-from eng_defaults import eng_d, kr_path, krw_cash, ISA_DEFAULT
+from eng_defaults import eng_d62 as eng_d, kr_path, krw_cash, ISA_DEFAULT
 
 # ---------------------------------------------------------------- 엔진: eng_defaults 의 고친 eng 에 해지 · 재가입(reopen = (해지일, 재매수일)) · ISA 세금 식(ITX)만 더한 사본
 _f = _ED._f
