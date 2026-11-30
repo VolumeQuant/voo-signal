@@ -241,7 +241,7 @@ def def_asset(r):
     """v6 방어자산 판정: ('ief'|'cash', 지시 문구). ief 데이터 없으면 구 동작(현금)."""
     if DEF_IEF and r.get('ief_up'):
         return 'ief', '미국 중기국채(IEF) 50% + 현금 50%'
-    return 'cash', '달러 수시형 발행어음/RP/CMA (현금 100%)'
+    return 'cash', 'ISA 원화 현금 · 일반계좌 달러 발행어음 (현금 100%)'
 
 
 def _kst_today():
