@@ -37,6 +37,9 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # 2026-12-01 66단계: KOREA QUANT 발송 끔 — 계산 · 상태 저장(last_state.json · hy_history.csv)만. 다시 보내려면 '1'.
+          #   구독자 메시지는 eps-momentum-us index-briefing 이 compose_public() 으로 채널에 보냄.
+          SEND_TELEGRAM: '0'
         run: |
           ARGS=""
           if [ "${{ github.event.inputs.dry }}" = "1" ]; then ARGS="--dry"; fi

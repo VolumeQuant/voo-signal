@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """나스닥 2배(ISA 418660 → 일반계좌 QLD) + 8월 룰 MA+HY 신호 엔진 (독립 시스템)
 
+v10 2026-12-01 66단계 최종: KOREA QUANT 발송 끔(daily-signal.yml env SEND_TELEGRAM=0 · 계산 · 상태 저장은 계속).
+  구독자용 compose_public() 추가 — eps-momentum-us index-briefing 이 불러 'eps 봇 → 데일리 미국 종목 브리핑' 채널로 보냄.
+  개인 문구만 다름(적립 시작 전 줄 없음 · TODO_PUBLIC · EXPECT_PUBLIC_TEXT). 신호 계산 · 숫자 · 상태 키 변경 0.
 v9 2026-12-01 66단계: 아침 텔레그램을 이 봇 한 통으로 합침 — 신호 메시지 아래에 기대값 줄 + 시세 블록(지수 마감 4종 ·
   보유 ETF QLD · 418660, eps-momentum-us 지수 브리핑에서 옮김 · AI 시황은 안 옮김). 시세는 표시 전용이라 조회가 실패해도
   신호 부분은 그대로 나가고 시세 블록만 '시세 조회 실패' 한 줄이 됨. 신호 계산 · 숫자 · 상태 키 변경 0.
@@ -86,6 +89,9 @@ TODO = {'hold': '보유 유지 · 이번 달 적립: 내 ISA·아내 ISA → 418
         'sell': '내일 전량 매도 · ISA 418660 → 원화 현금 / 일반계좌 QLD → 달러 현금(발행어음)',
         'def': '방어 유지 · 이번 달 적립금은 현금으로 모아두기(ISA 원화, 일반계좌 달러)',
         'buy': '내일 전량 재매수 · 모아둔 현금 전부 ISA 418660 / 일반계좌 QLD'}
+# 구독자용(compose_public · eps 채널) — 개인 문구만 다름. 매도 · 재매수 문구엔 '내 ISA · 아내 ISA' 가 없어 개인용과 같음
+TODO_PUBLIC = dict(TODO, hold='보유 유지 · 적립금은 나스닥 2배 매수', **{'def': '방어 유지 · 적립금은 현금으로 모아두기'})
+EXPECT_PUBLIC_TEXT = ['7년 적립 기준 원금손실 약 8% · 보통 낙폭 −38%']
 
 
 def log(msg):
@@ -252,15 +258,17 @@ def _kst_today():
     return datetime.now(timezone(timedelta(hours=9))).strftime('%Y-%m-%d')
 
 
-def build_message(r, prev, today=None):
+def build_message(r, prev, today=None, public=False):
     """prev = {'qqqm': 'boost'|'defense'|None, '_def_asset': 'ief'|'cash'(선택)}
-    이전 상태에 없는 키(슬리브 구성이 바뀐 첫날)는 전환 줄 없이 넘어간다. today = 한국 날짜 'YYYY-MM-DD'(시험용 · 없으면 지금)."""
+    이전 상태에 없는 키(슬리브 구성이 바뀐 첫날)는 전환 줄 없이 넘어간다. today = 한국 날짜 'YYYY-MM-DD'(시험용 · 없으면 지금).
+    public=True = 구독자용 글자(적립 시작 전 줄 없음 · TODO_PUBLIC · EXPECT_PUBLIC_TEXT). 신호 · 상태는 같음."""
+    TODO = TODO_PUBLIC if public else globals()['TODO']
     prev = dict(prev) if prev else {}
     prev_asset = prev.pop('_def_asset', None)
     cur = {k: ('defense' if r[k]['defense'] else 'boost') for k, _, _, _ in SLEEVES}
     asset_key, asset_txt = def_asset(r)
     lines = []
-    if (today or _kst_today()) <= ACCUM_START_UNTIL:
+    if not public and (today or _kst_today()) <= ACCUM_START_UNTIL:
         lines.append(ACCUM_START_TEXT)
 
     d = r[MAIN]
@@ -321,7 +329,7 @@ def build_message(r, prev, today=None):
         else:
             t += ' — 정상'
     lines.append(f"신용: {t}")
-    lines += EXPECT_TEXT
+    lines += EXPECT_PUBLIC_TEXT if public else EXPECT_TEXT
 
     px_date = d['px_date']
     lag = _bday_lag(r['hy_date'], px_date)
@@ -409,6 +417,13 @@ def market_block(idx_fn=None, hold_fn=None):
     return '\n'.join(out)
 
 
+def compose_public(r, prev, market=None, today=None):
+    """구독자용 한 통(eps-momentum-us index-briefing 이 채널로 보냄) — (cur, 본문).
+    합친 메시지에서 개인 문구만 바꿈. prev 는 부르는 쪽 상태(eps 는 자기 상태 파일). market 없으면 시세 블록을 여기서 조회."""
+    cur, txt = build_message(r, prev, today=today, public=True)
+    return cur, txt + '\n\n' + (market if market is not None else market_block())
+
+
 def send_telegram(text):
     import os
     import urllib.request
@@ -454,7 +469,10 @@ def selftest():
 
 
 def main():
+    import os
     dry = '--dry' in sys.argv
+    # 66단계: SEND_TELEGRAM=0 이면 계산 · 상태 저장만(KOREA QUANT 발송 끔 · 발송 코드는 남김). 없거나 다른 값이면 발송.
+    send_on = os.environ.get('SEND_TELEGRAM', '1') != '0'
     if '--selftest' in sys.argv:
         selftest()
         return
@@ -489,16 +507,19 @@ def main():
         if dry:
             print(msg)
         else:
-            send_telegram(msg)
+            if send_on:
+                send_telegram(msg)
+            else:
+                print(msg)
             STATE_FILE.write_text(json.dumps(
                 {'state': cur, 'def_asset': def_asset(r)[0],
                  'date': str(r[MAIN]['px_date'].date()),
                  'updated': datetime.now().isoformat()}, ensure_ascii=False), encoding='utf-8')
-            log(f"발송 완료: {cur} (지수 {r[MAIN]['px_date']:%m/%d})")
+            log(f"{'발송 완료' if send_on else '계산 · 상태 저장 완료(SEND_TELEGRAM=0 · 발송 안 함)'}: {cur} (지수 {r[MAIN]['px_date']:%m/%d})")
     except Exception as e:
         err = f"⚠️ {TITLE} 계산 실패 — 어제 상태 유지하고 수동 확인 필요\n{type(e).__name__}: {e}"
         log(f"ERROR: {traceback.format_exc()}")
-        if not dry:
+        if not dry and send_on:
             try:
                 send_telegram(err)
             except Exception:
