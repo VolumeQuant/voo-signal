@@ -329,6 +329,7 @@ def build_message(r, prev, today=None, public=False, market=None, tail=None):
     lines.append(LEG_HEAD[st])
     gap_pct = (d['px_now'] / d['ma_now'] - 1) * 100
     below, above, raw, clear = d['below_streak'], d['above_streak'], r['hy_raw_streak'], r['hy_clear_streak']
+    ma_x = hy_x = None
     # 보유 · 매도 = 파는 조건 진행 / 방어 · 재매수 = 다시 사는 조건 진행(67단계 사용자 지시).
     # 방어 중이어도 방어를 일으키지 않은 다리는 재매수를 막지 않음(규칙: 둘 중 켜져 있는 다리만 풀리면 됨).
     if st == 'hold':
@@ -340,19 +341,30 @@ def build_message(r, prev, today=None, public=False, market=None, tail=None):
         hy_s = (f"경보 확정 ({HY_NE}일 연속 채움)" if r['hy_def'] else
                 f"경보 쌓이는 중 {raw}/{HY_NE}일" if raw > 0 else '정상')
     elif st == 'def':
-        ma_s = (f"200일선 위 {above}/{MA_CONFIRM}일 ({MA_CONFIRM}일 연속이면 이쪽 풀림)" if d['ma_def'] else
-                '풀림 — 재매수를 막지 않음')
-        hy_s = f"경보 중 → 해제까지 {clear}/{HY_NX}일" if r['hy_def'] else '풀림 — 재매수를 막지 않음'
+        # 방어 원인이 아닌 다리 = 지금은 재매수를 막지 않음 + 그 다리가 새로 걸릴 수 있는지(67단계 사용자 문구)
+        nc = '방어 원인 아님 — 지금은 재매수를 막지 않음'
+        if d['ma_def']:
+            ma_s = f"200일선 위 {above}/{MA_CONFIRM}일 ({MA_CONFIRM}일 연속이면 이쪽 풀림)"
+        else:
+            ma_s = nc
+            ma_x = (f"   단, 200일선 아래 {below}/{MA_CONFIRM}일째 · {MA_CONFIRM}일 채우면 이쪽도 풀려야 재매수"
+                    if below > 0 else '   200일선 위 — 문제 없음')
+        if r['hy_def']:
+            hy_s = f"경보 중 → 해제까지 {clear}/{HY_NX}일"
+        else:
+            hy_s = nc
+            hy_x = (f"   단, 경보 쌓이는 중 {raw}/{HY_NE}일 · {HY_NE}일 채우면 이쪽도 풀려야 재매수"
+                    if raw > 0 else '   경보 조건 아님 — 문제 없음')
     else:
         ma_s = (f"200일선 위 {min(above, MA_CONFIRM)}/{MA_CONFIRM}일 ✔" if above >= MA_CONFIRM else
                 '풀림 ✔ (이번 방어 원인 아님)')
         hy_s = (f"경보 아닌 날 {min(clear, HY_NX)}/{HY_NX}일 ✔" if clear >= HY_NX else
                 '풀림 ✔ (이번 방어 원인 아님)')
-    lines += [f"① 주가 흐름: {ma_s}",
+    lines += [f"① 주가 흐름: {ma_s}"] + ([ma_x] if ma_x else []) + [
               f"   나스닥100이 200일선보다 {gap_pct:+.1f}%",
               '   <i>200일선 = 최근 200거래일 평균 가격</i>']
     hy_gap = r['hy_now'] - r['hy_trough']
-    lines += [f"② 회사채 위험: {hy_s}",
+    lines += [f"② 회사채 위험: {hy_s}"] + ([hy_x] if hy_x else []) + [
               f"   회사채 위험 프리미엄(HY) {r['hy_now']:.2f}%",
               f"   6개월 최저보다 {hy_gap:+.2f}%p (경보 기준 +{HY_MARGIN:.1f}%p)",
               '   <i>HY = 위험한 회사채가 국채보다 더 주는 금리. 오르면 시장 불안</i>']
@@ -398,7 +410,7 @@ TODO_V11 = {
     'buy': ['할 일: 모아둔 현금으로 전부 다시 매수', '· 내 ISA · 아내 ISA: 원화 현금 → 418660', '· 일반계좌: 달러 현금 → QLD']}
 LEG_HEAD = {'hold': '<b>위험 신호 점검</b> <i>둘 중 하나라도 걸리면 전량 매도</i>',
             'sell': '<b>방어 이유</b> <i>둘 중 하나라도 걸리면 전량 매도</i>',
-            'def': '<b>다시 사는 조건</b> <i>둘 다 풀려야 재매수</i>',
+            'def': '<b>다시 사는 조건</b> <i>방어를 일으킨 쪽이 풀리면 재매수</i>',
             'buy': '<b>해제 이유</b> <i>둘 다 풀림</i>'}
 HOLD_HEAD = {'hold': '보유 상품 시세', 'sell': '매도할 상품 시세', 'def': '다시 살 상품 시세', 'buy': '매수할 상품 시세'}
 REF_PUBLIC = '원금 손실 확률 약 8% · 보통 최대 낙폭 −38%'
