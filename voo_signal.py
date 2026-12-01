@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """나스닥 2배(ISA 418660 → 일반계좌 QLD) + 8월 룰 MA+HY 신호 엔진 (독립 시스템)
 
+v9 2026-12-01 66단계: 아침 텔레그램을 이 봇 한 통으로 합침 — 신호 메시지 아래에 기대값 줄 + 시세 블록(지수 마감 4종 ·
+  보유 ETF QLD · 418660, eps-momentum-us 지수 브리핑에서 옮김 · AI 시황은 안 옮김). 시세는 표시 전용이라 조회가 실패해도
+  신호 부분은 그대로 나가고 시세 블록만 '시세 조회 실패' 한 줄이 됨. 신호 계산 · 숫자 · 상태 키 변경 0.
 v8 2026-11-30 사용자 확정: 나스닥 2배 + 8월 룰(근거 research 61 · 62 · 64단계). 신호 계산 · 숫자 · 상태 키('qqqm') 변경 0 —
   메시지에 나오는 글자만 바꿈(제목 · 할 일 · 적립 시작 전 줄 · EXPECT_TEXT). SLEEVES 이름 'QQQM' 은 eps-momentum-us 가
   ETF 시세 조회에 쓰므로 그대로 둠. 아래 v7 이전 설명은 역사 기록.
@@ -318,6 +321,7 @@ def build_message(r, prev, today=None):
         else:
             t += ' — 정상'
     lines.append(f"신용: {t}")
+    lines += EXPECT_TEXT
 
     px_date = d['px_date']
     lag = _bday_lag(r['hy_date'], px_date)
@@ -325,6 +329,84 @@ def build_message(r, prev, today=None):
         lines.append(f"⚠️ HY 데이터가 지수보다 {lag}영업일 늦음(HY {r['hy_date']:%m/%d} · 지수 {px_date:%m/%d}) — 신용 신호가 늦게 반영될 수 있음, FRED 확인")
     lines.append(f"<i>데이터: 지수 {px_date:%m/%d} · HY {r['hy_date']:%m/%d}(1일지연 정상)</i>")
     return cur, '\n'.join(lines)
+
+
+# ---- v9 시세 블록 (표시 전용 · 신호와 무관) ----
+INDEX_SYMS = [('^GSPC', 'S&P500'), ('^IXIC', '나스닥'), ('^DJI', '다우'), ('^RUT', '러셀2000')]
+HOLD_QUOTES = [('QLD', 'QLD', 'usd'), ('418660.KS', '418660', 'krw')]   # (야후 기호, 표시, 통화)
+QUOTE_FAIL_TEXT = '시세 조회 실패'
+
+
+def _dw(t):
+    """텔레그램 표시폭 (한글 2칸)."""
+    return sum(2 if ord(c) > 0x2E7F else 1 for c in str(t))
+
+
+def _padw(s, w):
+    return str(s) + ' ' * max(0, w - _dw(s))
+
+
+def _rjw(s, w):
+    return ' ' * max(0, w - _dw(s)) + str(s)
+
+
+def _close(df):
+    cl = df['Close']
+    return cl.iloc[:, 0] if hasattr(cl, 'columns') else cl
+
+
+def index_quote_lines():
+    """지수 4종 (어제 / 1년 / 52주 고점 대비). 조회 실패한 지수는 그 줄만 빠짐."""
+    import yfinance as yf
+    out = []
+    for sym, nm in INDEX_SYMS:
+        try:
+            s = _close(yf.download(sym, period='1y', auto_adjust=True, progress=False, threads=False)).dropna()
+            if len(s) < 2:
+                raise RuntimeError('자료 2일 미만')
+            last = float(s.iloc[-1])
+            out.append('<code>%s%s %s %s %s</code>' % (
+                _padw(nm, 9), _rjw(format(last, ',.0f'), 6), _rjw('%+.1f%%' % ((last / float(s.iloc[-2]) - 1) * 100), 6),
+                _rjw('%+.0f%%' % ((last / float(s.iloc[0]) - 1) * 100), 5), _rjw('%+.1f%%' % ((last / float(s.max()) - 1) * 100), 6)))
+        except Exception as e:
+            log(f'{sym} 시세 조회 실패(그 줄만 생략): {type(e).__name__}: {e}')
+    return out
+
+
+def hold_quote_text():
+    """보유 ETF 한 줄. 조회 실패한 기호는 그 항목만 빠짐."""
+    import yfinance as yf
+    parts = []
+    for sym, disp, cur in HOLD_QUOTES:
+        try:
+            s = _close(yf.download(sym, period='10d', auto_adjust=True, progress=False, threads=False)).dropna()
+            if len(s) < 2:
+                raise RuntimeError('자료 2일 미만')
+            last, chg = float(s.iloc[-1]), (float(s.iloc[-1]) / float(s.iloc[-2]) - 1) * 100
+            parts.append(f"{disp} {f'{last:,.0f}원' if cur == 'krw' else f'{last:.2f}'} ({chg:+.1f}%)")
+        except Exception as e:
+            log(f'{sym} 시세 조회 실패(그 항목만 생략): {type(e).__name__}: {e}')
+    return ' · '.join(parts)
+
+
+def market_block(idx_fn=None, hold_fn=None):
+    """신호 메시지 아래 붙는 시세 블록. 어떤 예외도 밖으로 내보내지 않음 — 둘 다 비면 '시세 조회 실패' 한 줄."""
+    idx_fn, hold_fn = idx_fn or index_quote_lines, hold_fn or hold_quote_text
+    try:
+        il = idx_fn()
+    except Exception as e:
+        log(f'지수 시세 블록 실패: {type(e).__name__}: {e}')
+        il = []
+    try:
+        hq = hold_fn()
+    except Exception as e:
+        log(f'보유 ETF 시세 실패: {type(e).__name__}: {e}')
+        hq = ''
+    if not il and not hq:
+        return QUOTE_FAIL_TEXT
+    out = ['<b>지수 마감</b> <i>어제 / 1년 / 고점대비</i>'] + il if il else [f'지수 마감: {QUOTE_FAIL_TEXT}']
+    out += ['', f"보유 ETF: {hq or QUOTE_FAIL_TEXT}"]
+    return '\n'.join(out)
 
 
 def send_telegram(text):
@@ -403,6 +485,7 @@ def main():
             if saved_all.get('def_asset'):
                 prev['_def_asset'] = saved_all['def_asset']
         cur, msg = build_message(r, prev)
+        msg = msg + '\n\n' + market_block()
         if dry:
             print(msg)
         else:
