@@ -202,15 +202,17 @@ def _bday_lag(hy_date, px_date):
     return n
 
 
-def defense_spell(r, key=None):
+def defense_spell(r, key=None, ended=False):
     """표시 전용(67단계): 지금 방어 구간이 언제 시작됐고 그날 어느 다리가 켜졌나 — compute() 가 이미 돌려준
     날짜별 상태(ma_states · hy_states)를 읽기만 함(계산 · 숫자 변경 없음). selftest 와 같은 방식: 지수 거래일마다
-    추세 상태 OR (그날까지 마지막 HY 상태). 반환 {'start': 날짜|None, 'ma_on': bool, 'hy_on': bool} — 방어 아니면 start None."""
+    추세 상태 OR (그날까지 마지막 HY 상태). 반환 {'start': 날짜|None, 'ma_on': bool, 'hy_on': bool} — 방어 아니면 start None.
+    ended=True(재매수 날 '방어 기간' 줄용) = 어제(직전 지수 거래일)까지 이어진 방어 구간의 시작."""
     import bisect
     key = key or MAIN
     d = r[key]
-    if not d.get('defense'):
-        return {'start': None, 'ma_on': False, 'hy_on': False}
+    none = {'start': None, 'ma_on': False, 'hy_on': False}
+    if not ended and not d.get('defense'):
+        return none
     days = list(d['below'].index)
     ma = list(d['ma_states'])
     hy_days = list(r['hy_raw'].index)
@@ -220,7 +222,9 @@ def defense_spell(r, key=None):
         i = bisect.bisect_right(hy_days, t) - 1
         return bool(hy[i]) if i >= 0 else False
 
-    i = len(days) - 1
+    i = len(days) - (2 if ended else 1)
+    if i < 0 or not (ma[i] or hy_at(days[i])):
+        return none
     while i > 0 and (ma[i - 1] or hy_at(days[i - 1])):
         i -= 1
     return {'start': days[i], 'ma_on': bool(ma[i]), 'hy_on': hy_at(days[i])}
@@ -318,29 +322,36 @@ def build_message(r, prev, today=None, public=False, market=None, tail=None):
         if sp['start'] is not None:
             why = ' + '.join(w for w, on in (('주가 흐름', sp['ma_on']), ('회사채 위험 경보', sp['hy_on'])) if on) or '-'
             lines += [f"<b>방어 시작</b> {_md_wd(sp['start'])} · {why}", '']
+    elif st == 'buy':
+        sp = defense_spell(r, ended=True)
+        if sp['start'] is not None:
+            lines += [f"<b>방어 기간</b> {_md_wd(sp['start'])} ~ {_md_wd(d['px_date'])}", '']
     lines.append(LEG_HEAD[st])
     gap_pct = (d['px_now'] / d['ma_now'] - 1) * 100
-    also = '이쪽도 ' if cur[MAIN] == 'defense' else ''
-    if d['ma_def'] and st == 'sell':
-        ma_s = f"방어 확정 (200일선 아래 {MA_CONFIRM}일 연속 채움)"
-    elif d['ma_def']:
-        ma_s = f"방어 중 → 해제까지 200일선 위 {d['above_streak']}/{MA_CONFIRM}일"
-    elif d['below_streak'] > 0:
-        ma_s = f"200일선 아래 {d['below_streak']}/{MA_CONFIRM}일째 ({MA_CONFIRM}일 되면 {also}방어)"
+    below, above, raw, clear = d['below_streak'], d['above_streak'], r['hy_raw_streak'], r['hy_clear_streak']
+    # 보유 · 매도 = 파는 조건 진행 / 방어 · 재매수 = 다시 사는 조건 진행(67단계 사용자 지시).
+    # 방어 중이어도 방어를 일으키지 않은 다리는 재매수를 막지 않음(규칙: 둘 중 켜져 있는 다리만 풀리면 됨).
+    if st == 'hold':
+        ma_s = f"200일선 아래 {below}/{MA_CONFIRM}일째 ({MA_CONFIRM}일 되면 방어)" if below > 0 else '정상'
+        hy_s = f"경보 쌓이는 중 {raw}/{HY_NE}일" if raw > 0 else '정상'
+    elif st == 'sell':
+        ma_s = (f"방어 확정 (200일선 아래 {MA_CONFIRM}일 연속 채움)" if d['ma_def'] else
+                f"200일선 아래 {below}/{MA_CONFIRM}일째 ({MA_CONFIRM}일 되면 이쪽도 방어)" if below > 0 else '정상')
+        hy_s = (f"경보 확정 ({HY_NE}일 연속 채움)" if r['hy_def'] else
+                f"경보 쌓이는 중 {raw}/{HY_NE}일" if raw > 0 else '정상')
+    elif st == 'def':
+        ma_s = (f"200일선 위 {above}/{MA_CONFIRM}일 ({MA_CONFIRM}일 연속이면 이쪽 풀림)" if d['ma_def'] else
+                '풀림 — 재매수를 막지 않음')
+        hy_s = f"경보 중 → 해제까지 {clear}/{HY_NX}일" if r['hy_def'] else '풀림 — 재매수를 막지 않음'
     else:
-        ma_s = '해제됨' if st == 'buy' else '정상'
+        ma_s = (f"200일선 위 {min(above, MA_CONFIRM)}/{MA_CONFIRM}일 ✔" if above >= MA_CONFIRM else
+                '풀림 ✔ (이번 방어 원인 아님)')
+        hy_s = (f"경보 아닌 날 {min(clear, HY_NX)}/{HY_NX}일 ✔" if clear >= HY_NX else
+                '풀림 ✔ (이번 방어 원인 아님)')
     lines += [f"① 주가 흐름: {ma_s}",
               f"   나스닥100이 200일선보다 {gap_pct:+.1f}%",
               '   <i>200일선 = 최근 200거래일 평균 가격</i>']
     hy_gap = r['hy_now'] - r['hy_trough']
-    if r['hy_def'] and st == 'sell':
-        hy_s = f"경보 확정 ({HY_NE}일 연속 채움)"
-    elif r['hy_def']:
-        hy_s = f"경보 중 → 해제까지 {r['hy_clear_streak']}/{HY_NX}일"
-    elif r['hy_raw_streak'] > 0:
-        hy_s = f"경보 쌓이는 중 {r['hy_raw_streak']}/{HY_NE}일"
-    else:
-        hy_s = f"해제됨 (경보 아닌 날 {r['hy_clear_streak']}일 연속)" if st == 'buy' else '정상'
     lines += [f"② 회사채 위험: {hy_s}",
               f"   회사채 위험 프리미엄(HY) {r['hy_now']:.2f}%",
               f"   6개월 최저보다 {hy_gap:+.2f}%p (경보 기준 +{HY_MARGIN:.1f}%p)",
@@ -400,7 +411,7 @@ def _md_wd(t):
 
 
 # ---- 시세 (표시 전용 · 신호와 무관) ----
-INDEX_SYMS = [('^GSPC', 'S&P500'), ('^IXIC', '나스닥'), ('^DJI', '다우'), ('^RUT', '러셀')]
+INDEX_SYMS = [('^GSPC', 'S&P500'), ('^IXIC', 'NASDAQ'), ('^DJI', 'DOW'), ('^RUT', 'R2000')]   # 영문 = 고정폭 정렬(한글 폭 기기차 회피)
 HOLD_QUOTES = [('418660.KS', P_ISA, 'krw'), ('QLD', P_QLD, 'usd')]   # (야후 기호, 표시 이름, 통화)
 QUOTE_FAIL_TEXT = '시세 조회 실패'
 
