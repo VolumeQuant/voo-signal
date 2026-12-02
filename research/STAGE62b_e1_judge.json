@@ -1,0 +1,234 @@
+{
+ "summary": [
+  "변경 후보 없음 (E1 기준)",
+  "축마다 E1 도달 최고 칸: HY 해제 일수 8일 E1 66.3 · 4.1 (지금 20일 62.8 · 3.9) · 200일선 위 연속일 8일 E1 64.5 · 3.6 (지금 15일 62.8 · 3.9)"
+ ],
+ "pass": [],
+ "judge": {
+  "nx|5": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "nx|6": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "nx|7": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "nx|8": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "nx|9": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "nx|10": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|11": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|12": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|13": {
+   "j1": true,
+   "j2": false,
+   "j3": true
+  },
+  "nx|14": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|15": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|16": {
+   "j1": true,
+   "j2": false,
+   "j3": true
+  },
+  "nx|17": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|18": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|19": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|21": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|22": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|23": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|24": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|25": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|26": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|27": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|28": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|29": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "nx|30": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "B|5": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "B|6": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "B|7": {
+   "j1": false,
+   "j2": true,
+   "j3": false
+  },
+  "B|8": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "B|9": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "B|10": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "B|11": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "B|12": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "B|13": {
+   "j1": false,
+   "j2": false,
+   "j3": false
+  },
+  "B|14": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "B|16": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "B|17": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "B|18": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "B|19": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "B|20": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "B|21": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "B|22": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "B|23": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "B|24": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  },
+  "B|25": {
+   "j1": false,
+   "j2": false,
+   "j3": true
+  }
+ }
+}
