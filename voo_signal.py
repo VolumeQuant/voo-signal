@@ -642,6 +642,19 @@ def _trade_days(today=None):
     return _next_open(t, 'kr'), _next_open(t, 'us')
 
 
+def krx_table_warning(today=None):
+    """KRX 휴장 표 마지막 해 12월 1일부터, 다음 해 표가 없으면 경고 한 줄(개인 로그용 · 채널 아님). 없으면 None.
+    표에 없는 해는 주말만 반영해 계속 돎(멈추지 않음)."""
+    from datetime import date
+    t = today or date.fromisoformat(_kst_today())
+    years = {int(x[:4]) for x in KRX_CLOSED}
+    last = max(years)
+    need = t.year + 1 if t.month == 12 else t.year
+    if t >= date(last, 12, 1) and need not in years:
+        return f"⚠️ KRX 휴장 표가 {last}년까지뿐입니다. {last + 1}년 휴장일을 추가하세요."
+    return None
+
+
 def _kday(d):
     return f"{d.month}월 {d.day}일({'월화수목금토일'[d.weekday()]})"
 
