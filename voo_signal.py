@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """나스닥 2배(ISA 418660 → 일반계좌 QLD) + 8월 룰 MA+HY 신호 엔진 (독립 시스템)
 
+v12 2026-12-03: 구독자 메시지(compose_public → build_public) 전면 정리 — 처음 보는 사람 기준 · 4 경우 상태 블록 ·
+  회사채 위험 · 주가 흐름 · 어제 미국장(<pre>) · 처음 보시는 분께(접힘). 국기 이모지 · 매일 용어 풀이 줄 없앰.
+  신호 계산 · 숫자 · 상태 키 변경 0. 개인용 build_message(v11)는 그대로(KOREA QUANT 발송 꺼짐).
+
 v11 2026-12-01 67단계: 메시지 다시 디자인(UX 검토안) — 상태 아이콘 제목 · 할 일 먼저 · 두 다리 진행(n/목표일) · 방어 시작일과 이유
   (defense_spell: compute() 의 날짜별 상태를 읽기만) · 상품 이름+코드 · 지수 표 고정폭 · 참고(과거 모의실험) · 기준 날짜 · 구독자용 면책 한 줄.
   신호 계산 · 숫자 · 상태 키 변경 0. 개인용(KOREA QUANT · 지금 발송 꺼짐)도 같은 디자인.
@@ -526,10 +530,173 @@ def market_block(idx_fn=None, hold_fn=None):
     return '\n'.join(render_index(ir) + [''] + render_hold(hr, '상품 시세'))
 
 
+# ---- v12 구독자 메시지(2026-12-03 사용자 지시 · 표시 전용) ----
+# 기준: 주식을 처음 보는 사람도 이해. 국기 이모지 금지 · 고정폭 줄은 <pre> · 매일 반복되던 용어 풀이 · 모의실험 줄은 접는 칸으로.
+# 신호 계산 · 숫자 · 상태 키 변경 0 — compute() 가 돌려준 값을 읽기만 함.
+PUB_IDX_NAME = {'S&P500': 'S&P500', 'NASDAQ': '나스닥', 'DOW': '다우', 'R2000': '러셀'}
+P_ISA_CODE = '418660'
+
+
+def _mo_day(t):
+    return f"{t.month}월 {t.day}일"
+
+
+def _sgn(v, fmt):
+    """부호 붙인 숫자 · 빼기는 '−'(U+2212)."""
+    return (fmt % v).replace('-', '−')
+
+
+def _pre(rows):
+    import html as _h
+    return '<pre>' + _h.escape('\n'.join(rows), quote=False) + '</pre>'
+
+
+def _legs_on_yesterday(r):
+    """재매수 날: 어제(직전 지수 거래일)까지 켜져 있던 다리 (주가 흐름, 회사채) — 읽기만."""
+    import bisect
+    d = r[MAIN]
+    days = list(d['below'].index)
+    ma = list(d['ma_states'])
+    if len(days) < 2:
+        return False, False
+    t = days[-2]
+    hy_days = list(r['hy_raw'].index)
+    i = bisect.bisect_right(hy_days, t) - 1
+    hy_on = bool(list(r['hy_states'])[i]) if i >= 0 else False
+    return bool(ma[-2]), hy_on
+
+
+def _price_line(hold):
+    """할 일 아래 '오늘 종가' 줄 — hold = hold_rows() 결과 [(이름, 가격 글자|None, 어제%|None)] (418660, QLD 순)."""
+    pk = hold[0][1] if hold else None
+    pq = hold[1][1] if len(hold) > 1 else None
+    return f"오늘 종가: {P_ISA_CODE} {pk or QUOTE_FAIL_TEXT} · QLD {pq or QUOTE_FAIL_TEXT}"
+
+
+def build_public(r, prev, market=None, tail=None):
+    """v12 구독자용 한 통 — (cur, 본문). 순서: 상태 블록(4 경우) → 회사채 위험 → 주가 흐름 → 어제 미국장 → (tail = AI 시황) → 처음 보시는 분께(접힘)."""
+    prev = dict(prev) if prev else {}
+    prev.pop('_def_asset', None)
+    cur = {k: ('defense' if r[k]['defense'] else 'boost') for k, _, _, _ in SLEEVES}
+    d = r[MAIN]
+    pv = prev.get(MAIN)
+    if pv is not None and cur[MAIN] != pv:
+        st = 'sell' if cur[MAIN] == 'defense' else 'buy'
+    else:
+        st = 'def' if cur[MAIN] == 'defense' else 'hold'
+    below, above, raw, clear = d['below_streak'], d['above_streak'], r['hy_raw_streak'], r['hy_clear_streak']
+    idx_rows, hold = market if market is not None else market_rows()
+    L = []
+
+    # ── 상태 블록 ──
+    if st == 'def':
+        sp = defense_spell(r)
+        L += ['<b>🟡 지금은 쉬는 중 · 오늘 매매 없음</b>']
+        L += ([f"{_mo_day(sp['start'])}부터 시장 위험 신호가 켜져서"] if sp['start'] is not None else ['시장 위험 신호가 켜져서'])
+        L += ['주식을 팔고 현금으로 기다리고 있어요.', '', '<b>📍 언제 다시 사나요?</b>']
+        if r['hy_def']:
+            L += ['회사채 위험이 진정되면 다시 사요.',
+                  f"지금 진정 {clear}일째 · {HY_NX}일 이어지면 매수" if clear > 0 else f"아직 진정 전 · 진정이 {HY_NX}일 이어지면 매수"]
+        if d['ma_def']:
+            L += ['주가가 200일 평균 위로 올라오면 다시 사요.',
+                  f"지금 평균 위 {above}일째 · {MA_CONFIRM}일 이어지면 매수" if above > 0 else f"아직 평균 아래 · 평균 위가 {MA_CONFIRM}일 이어지면 매수"]
+    elif st == 'hold':
+        L += ['<b>🟢 보유 중 · 오늘 매매 없음</b>', '시장 위험 신호가 없어서 그대로 들고 가요.',
+              '이번 달 적립금도 나스닥 2배 상품으로 사요.', '', '<b>📍 언제 파나요?</b>',
+              '아래 둘 중 하나라도 켜지면 다음 날 전부 팔아요.',
+              '회사채 위험: ' + (f"위험선 위 {raw}/{HY_NE}일째" if raw > 0 else '위험선 아래 · 문제 없음'),
+              '주가 흐름: ' + (f"200일 평균 아래 {below}/{MA_CONFIRM}일째" if below > 0 else '200일 평균 위 · 문제 없음')]
+    elif st == 'sell':
+        L += ['<b>🔴 매도 신호 · 다음 거래일에 전부 팔아요</b>']
+        if r['hy_def']:
+            L.append(f"회사채 위험이 {HY_NE}일 연속 위험선을 넘었어요.")
+        if d['ma_def']:
+            L.append(f"나스닥100이 {MA_CONFIRM}일 연속 200일 평균 아래에 있어요.")
+        L += ['', '<b>할 일</b>', f"ISA: {P_ISA} → 원화 현금", '일반계좌: QLD → 달러 발행어음', _price_line(hold)]
+    else:
+        ma_was, hy_was = _legs_on_yesterday(r)
+        L += ['<b>🔵 재매수 신호 · 다음 거래일에 전부 사요</b>']
+        if hy_was:
+            L.append(f"회사채 위험이 {HY_NX}일 연속 진정됐어요.")
+        if ma_was:
+            L.append(f"나스닥100이 {MA_CONFIRM}일 연속 200일 평균 위에 있어요.")
+        sp = defense_spell(r, ended=True)
+        if sp['start'] is not None:
+            L.append(f"({_mo_day(sp['start'])} ~ {_mo_day(d['px_date'])} 쉬었어요)")
+        L += ['', '<b>할 일</b>', f"ISA: 원화 현금 → {P_ISA}", '일반계좌: 달러 → QLD',
+              '쉬는 동안 모은 적립금도 함께 사요.', _price_line(hold)]
+    L.append('')
+
+    # ── 회사채 위험 ──
+    gap = r['hy_now'] - r['hy_trough']
+    L += ['<b>📊 회사채 위험 (오늘의 핵심 신호)</b>',
+          _pre([_padw('지금', 12) + f"{r['hy_now']:.2f}%",
+                _padw('6개월 최저', 12) + f"{r['hy_trough']:.2f}%",
+                _padw('차이', 12) + _sgn(gap, '%+.2f') + f"%p  ← {HY_MARGIN:.1f}%p 넘으면 위험"])]
+    if raw > 0:
+        L.append(f"→ 위험선 위 · {raw}/{HY_NE}일째" if not r['hy_def'] else f"→ 위험선 위 {raw}일째")
+    elif gap >= HY_MARGIN:
+        # 차이는 기준을 넘었지만 한 달 전보다 낮아 경보 조건이 아님(규칙: 6개월 최저 +1.0%p 이상 AND 20거래일 전보다 높음)
+        L.append('→ 차이는 기준을 넘었지만 한 달 전보다 낮아 위험선 아래로 봐요')
+    elif r['hy_def']:
+        L.append(f"→ 위험선 아래로 내려온 지 {clear}일째")
+    else:
+        L.append(f"→ 위험선 아래 · {clear}일째")
+    lag = _bday_lag(r['hy_date'], d['px_date'])
+    if lag >= HY_LAG_WARN:
+        L.append(f"⚠️ 회사채 자료가 평소보다 늦어요(마지막 {r['hy_date'].month}/{r['hy_date'].day}) · 마지막 자료로 판단했어요")
+    L.append('')
+
+    # ── 주가 흐름 ──
+    gap_pct = (d['px_now'] / d['ma_now'] - 1) * 100
+    if d['ma_def']:
+        ma_s = (f"평균 위 {above}일째 · {MA_CONFIRM}일 이어지면 이쪽 신호가 풀려요" if above > 0
+                else '평균 아래 · 이쪽 위험 신호가 켜져 있어요')
+    else:
+        ma_s = f"평균 아래 {below}일째 · {MA_CONFIRM}일 채우면 위험 신호" if below > 0 else '평균 위 · 문제 없음'
+    L += ['<b>📊 주가 흐름</b>', f"나스닥100이 200일 평균보다 {_sgn(gap_pct, '%+.1f')}%", ma_s, '']
+
+    # ── 어제 미국장 ──
+    ok = [x for x in idx_rows if x[2] is not None]
+    if ok:
+        dt = max(x[1] for x in ok)
+        rows = []
+        for nm, _, last, chg, _, _ in idx_rows:
+            n = PUB_IDX_NAME.get(nm, nm)
+            if last is None:
+                rows.append(_padw(n, 7) + _rjw('–', 7) + _rjw('–', 7))
+            else:
+                rows.append(_padw(n, 7) + _rjw(format(last, ',.0f'), 7) + _rjw(_sgn(chg, '%+.1f') + '%', 7))
+        L += [f"<b>어제 미국장 ({dt.month}/{dt.day})</b>", _pre(rows)]
+    else:
+        L += ['<b>어제 미국장</b>', f"지수 {QUOTE_FAIL_TEXT}"]
+
+    # ── AI 시황(부르는 쪽이 생성됐을 때만 넘김) ──
+    if tail:
+        L += [''] + list(tail)
+
+    # ── 처음 보시는 분께(접힘) ──
+    L += ['', '<blockquote expandable><b>▸ 처음 보시는 분께</b>',
+          '이 신호는 나스닥100 2배 상품을 들고 있다가, 위험 신호가 켜지면 팔고 현금으로 쉬는 규칙이에요.',
+          '',
+          '200일 평균: 최근 200거래일(약 10개월) 나스닥100 평균 가격. '
+          f'주가가 이 아래에 {MA_CONFIRM}일 이어지면 위험 신호예요.',
+          '회사채 위험(HY): 위험한 회사채가 국채보다 더 주는 금리. 오르면 시장이 불안하다는 뜻이에요. '
+          f'6개월 최저보다 {HY_MARGIN:.1f}%p 넘게 올라 있고 한 달 전보다 높은 날이 {HY_NE}일 이어지면 위험 신호예요.',
+          '',
+          '팔 때: 둘 중 하나라도 켜지면 다음 거래일에 전부 팔아요.',
+          '살 때: 켜졌던 신호가 풀리면 다음 거래일에 전부 사요.',
+          '쉬는 동안 돈 두는 곳: ISA는 원화 현금, 일반계좌는 달러 발행어음.',
+          '',
+          '과거 모의실험: 7년 매달 적립 기준 원금 손실 확률 약 8%, 보통 최대 낙폭 −38%.',
+          f"{DISCLAIMER}</blockquote>"]
+    return cur, '\n'.join(L)
+
+
 def compose_public(r, prev, market=None, today=None, tail=None):
     """구독자용 한 통(eps-momentum-us index-briefing 이 채널로 보냄) — (cur, 본문).
     tail = 기준 날짜 줄 뒤 · 면책 줄 앞에 넣을 줄 목록(eps 의 AI 시황). prev 는 부르는 쪽 상태(eps 는 자기 상태 파일)."""
-    return build_message(r, prev, today=today, public=True, market=market, tail=tail)
+    return build_public(r, prev, market=market, tail=tail)   # v12(2026-12-03) · 옛 v11 은 build_message(public=True)
 
 
 def fake_case(r, case):
@@ -543,7 +710,7 @@ def fake_case(r, case):
         prev = {MAIN: 'boost'}
     elif case == 'sell':
         d.update(ma_def=False, below_streak=11, above_streak=0, defense=True)
-        f.update(hy_def=True, hy_raw_streak=5, hy_clear_streak=0)
+        f.update(hy_def=True, hy_raw_streak=5, hy_clear_streak=0, hy_now=r['hy_trough'] + 1.12)   # v12: 차이가 기준(1.0%p) 위로 보이게
         prev = {MAIN: 'boost'}
     elif case == 'buy':
         d.update(ma_def=False, below_streak=0, above_streak=20, defense=False, px_now=d['ma_now'] * 1.031)
