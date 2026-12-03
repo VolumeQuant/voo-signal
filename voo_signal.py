@@ -691,7 +691,7 @@ def build_public(r, prev, market=None, tail=None, today=None):
         if d['ma_def']:
             L.append(f"나스닥100이 {MA_CONFIRM}일 연속 200일 평균 아래에 있어요.")
         kd, ud = _trade_days(today)
-        L += ['', '<b>할 일</b>', f"ISA: {_kday(kd)} 한국장에서 {P_ISA_CODE} → 원화 현금",
+        L += ['', '<b>할 일</b>', f"ISA: {_kday(kd)} 한국장에서 {P_ISA} → 원화 현금",
               f"일반계좌: {_kday(ud)} 밤 미국장에서 QLD → 달러 발행어음", _price_line(hold)]
     else:
         ma_was, hy_was = _legs_on_yesterday(r)
@@ -704,7 +704,7 @@ def build_public(r, prev, market=None, tail=None, today=None):
         if sp['start'] is not None:
             L.append(f"({_mo_day(sp['start'])} ~ {_mo_day(d['px_date'])} 쉬었어요)")
         kd, ud = _trade_days(today)
-        L += ['', '<b>할 일</b>', f"ISA: {_kday(kd)} 한국장에서 원화 현금 → {P_ISA_CODE}",
+        L += ['', '<b>할 일</b>', f"ISA: {_kday(kd)} 한국장에서 원화 현금 → {P_ISA}",
               f"일반계좌: {_kday(ud)} 밤 미국장에서 달러 → QLD",
               '쉬는 동안 모은 적립금도 함께 사요.', _price_line(hold)]
     L.append('')
