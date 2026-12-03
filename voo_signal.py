@@ -678,7 +678,15 @@ def build_public(r, prev, market=None, tail=None, today=None):
     if st == 'def':
         sp = defense_spell(r)
         L += ['<b>🟡 지금은 쉬는 중 · 오늘 매매 없음</b>']
-        L += ([f"{_mo_day(sp['start'])}부터 시장 위험 신호가 켜져서"] if sp['start'] is not None else ['시장 위험 신호가 켜져서'])
+        # 표시만(2026-12-03 사용자 승인): 신호일(미국장 마감) → 실제 매도일(그다음 아침 메시지 뒤 첫 거래일). 신호 계산 변경 0.
+        if sp['start'] is not None:
+            from datetime import timedelta as _td
+            _s0 = sp['start'].date() if hasattr(sp['start'], 'date') else sp['start']
+            _kd, _ud = _next_open(_s0 + _td(days=1), 'kr'), _next_open(_s0 + _td(days=1), 'us')
+            _sell = _mo_day(_kd) if _kd == _ud else f"한국 {_mo_day(_kd)} · 미국 {_mo_day(_ud)}"
+            L += [f"{_mo_day(sp['start'])} 미국장 마감 위험 신호 → {_sell} 매도 · 쉬는 중"]
+        else:
+            L += ['시장 위험 신호가 켜져서']
         L += ['주식을 팔고 현금으로 기다리고 있어요.', '', '<b>📍 언제 다시 사나요?</b>']
         if r['hy_def']:
             L += ['회사채 위험이 진정되면 다시 사요.',
