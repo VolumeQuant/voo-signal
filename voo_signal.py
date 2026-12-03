@@ -478,7 +478,7 @@ def hold_rows():
             if len(s) < 2:
                 raise RuntimeError('자료 2일 미만')
             last, chg = float(s.iloc[-1]), (float(s.iloc[-1]) / float(s.iloc[-2]) - 1) * 100
-            out.append((disp, f'{last:,.0f}원' if cur == 'krw' else f'${last:.2f}', chg))
+            out.append((disp, f'{last:,.0f}원' if cur == 'krw' else f'${last:.2f}', chg, s.index[-1]))
         except Exception as e:
             log(f'{sym} 시세 조회 실패(가격 줄만 실패 표시): {type(e).__name__}: {e}')
             out.append((disp, None, None))
@@ -519,7 +519,7 @@ def render_index(rows):
 
 def render_hold(rows, head):
     out = [f'<b>{head}</b>']
-    for disp, px, chg in rows:
+    for disp, px, chg, *_ in rows:
         out += [disp, QUOTE_FAIL_TEXT if px is None else f'{px} (어제 {chg:+.1f}%)']
     return out
 
@@ -567,13 +567,81 @@ def _legs_on_yesterday(r):
 
 
 def _price_line(hold):
-    """할 일 아래 '오늘 종가' 줄 — hold = hold_rows() 결과 [(이름, 가격 글자|None, 어제%|None)] (418660, QLD 순)."""
-    pk = hold[0][1] if hold else None
-    pq = hold[1][1] if len(hold) > 1 else None
-    return f"오늘 종가: {P_ISA_CODE} {pk or QUOTE_FAIL_TEXT} · QLD {pq or QUOTE_FAIL_TEXT}"
+    """할 일 아래 '최근 종가' 줄 — hold = hold_rows() 결과 [(이름, 가격 글자|None, 어제%|None, 날짜)] (418660, QLD 순).
+    시장마다 마지막 종가 날짜가 달라(아침 기준 418660 = 전날 한국장 · QLD = 밤사이 미국장) 날짜를 붙임."""
+    def one(i):
+        x = hold[i] if len(hold) > i else (None, None, None)
+        if x[1] is None:
+            return QUOTE_FAIL_TEXT
+        return x[1] + (f"({x[3].month}/{x[3].day})" if len(x) > 3 and x[3] is not None else '')
+    return f"최근 종가: {P_ISA_CODE} {one(0)} · QLD {one(1)}"
 
 
-def build_public(r, prev, market=None, tail=None):
+# 매매 날짜 = 시장별 다음 거래일(표시 전용). 미국 = 규칙 기반 NYSE 휴장(eps-momentum-us _nyse_holidays 와 같은 규칙 ·
+# 그쪽에서 mcal 2020~2030 대조 검증) · 한국 = KRX 휴장 표(2026~2027 · 제가 적은 표 · 해마다 KRX 공지로 확인 · 표 밖 해는 주말만).
+KRX_CLOSED = {
+    '2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-03-02', '2026-05-01', '2026-05-05',
+    '2026-05-25', '2026-06-03', '2026-08-17', '2026-09-24', '2026-09-25', '2026-10-05', '2026-10-09',
+    '2026-12-25', '2026-12-31',
+    '2027-01-01', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-05', '2027-05-13', '2027-08-16',
+    '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-04', '2027-10-11', '2027-12-27', '2027-12-31'}
+
+
+def _nyse_holidays(year):
+    from datetime import date, timedelta
+
+    def nth_wd(month, weekday, n):
+        if n > 0:
+            d = date(year, month, 1)
+            d += timedelta(days=(weekday - d.weekday()) % 7)
+            return d + timedelta(days=7 * (n - 1))
+        d = (date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)) - timedelta(days=1)
+        return d - timedelta(days=(d.weekday() - weekday) % 7)
+
+    def observed(d, is_newyear=False):
+        if d.weekday() == 5:
+            return None if is_newyear else d - timedelta(days=1)
+        if d.weekday() == 6:
+            return d + timedelta(days=1)
+        return d
+    a, b, c = year % 19, year // 100, year % 100
+    e = ((19 * a + b - b // 4 - ((b - (b + 8) // 25 + 1) // 3) + 15) % 30)
+    f = (32 + 2 * (b % 4) + 2 * (c // 4) - e - (c % 4)) % 7
+    g = a + 11 * e + 22 * f
+    easter = date(year, 3 if (e + f - 7 * (g // 451) + 114) // 31 == 3 else 4,
+                  ((e + f - 7 * (g // 451) + 114) % 31) + 1)
+    out = {observed(date(year, 1, 1), True), nth_wd(1, 0, 3), nth_wd(2, 0, 3),
+           easter - timedelta(days=2), nth_wd(5, 0, -1),
+           observed(date(year, 7, 4)), nth_wd(9, 0, 1), nth_wd(11, 3, 4),
+           observed(date(year, 12, 25))}
+    if year >= 2022:
+        out.add(observed(date(year, 6, 19)))
+    return {d for d in out if d is not None}
+
+
+def _next_open(today, market):
+    """today(한국 날짜) 이후 첫 거래일(오늘 포함). 아침 발송 기준: 한국장 = 오늘 낮 · 미국장 = 오늘 밤(미국 날짜 = 같은 날)."""
+    from datetime import timedelta
+    d = today
+    for _ in range(15):
+        if d.weekday() < 5 and (d.strftime('%Y-%m-%d') not in KRX_CLOSED if market == 'kr'
+                                else d not in _nyse_holidays(d.year)):
+            return d
+        d += timedelta(days=1)
+    return d
+
+
+def _trade_days(today=None):
+    from datetime import date
+    t = today or date.fromisoformat(_kst_today())
+    return _next_open(t, 'kr'), _next_open(t, 'us')
+
+
+def _kday(d):
+    return f"{d.month}월 {d.day}일({'월화수목금토일'[d.weekday()]})"
+
+
+def build_public(r, prev, market=None, tail=None, today=None):
     """v12 구독자용 한 통 — (cur, 본문). 순서: 상태 블록(4 경우) → 회사채 위험 → 주가 흐름 → 어제 미국장 → (tail = AI 시황) → 처음 보시는 분께(접힘)."""
     prev = dict(prev) if prev else {}
     prev.pop('_def_asset', None)
@@ -600,6 +668,11 @@ def build_public(r, prev, market=None, tail=None):
         if d['ma_def']:
             L += ['주가가 200일 평균 위로 올라오면 다시 사요.',
                   f"지금 평균 위 {above}일째 · {MA_CONFIRM}일 이어지면 매수" if above > 0 else f"아직 평균 아래 · 평균 위가 {MA_CONFIRM}일 이어지면 매수"]
+        # 방어 원인이 아닌 다리가 경보 쌓이는 중 → 그쪽도 켜지면 두 신호가 모두 풀려야 재매수(남은 일수 = 실제 계산값)
+        if not d['ma_def'] and below > 0:
+            L.append(f"⚠️ 주가 흐름이 {MA_CONFIRM - below}일 더 평균 아래면 그쪽 신호도 켜져서, 두 신호가 모두 풀려야 다시 사요.")
+        if not r['hy_def'] and raw > 0:
+            L.append(f"⚠️ 회사채 위험이 {HY_NE - raw}일 더 위험선 위면 그쪽 신호도 켜져서, 두 신호가 모두 풀려야 다시 사요.")
     elif st == 'hold':
         L += ['<b>🟢 보유 중 · 오늘 매매 없음</b>', '시장 위험 신호가 없어서 그대로 들고 가요.',
               '이번 달 적립금도 나스닥 2배 상품으로 사요.', '', '<b>📍 언제 파나요?</b>',
@@ -612,7 +685,9 @@ def build_public(r, prev, market=None, tail=None):
             L.append(f"회사채 위험이 {HY_NE}일 연속 위험선을 넘었어요.")
         if d['ma_def']:
             L.append(f"나스닥100이 {MA_CONFIRM}일 연속 200일 평균 아래에 있어요.")
-        L += ['', '<b>할 일</b>', f"ISA: {P_ISA} → 원화 현금", '일반계좌: QLD → 달러 발행어음', _price_line(hold)]
+        kd, ud = _trade_days(today)
+        L += ['', '<b>할 일</b>', f"ISA: {_kday(kd)} 한국장에서 {P_ISA_CODE} → 원화 현금",
+              f"일반계좌: {_kday(ud)} 밤 미국장에서 QLD → 달러 발행어음", _price_line(hold)]
     else:
         ma_was, hy_was = _legs_on_yesterday(r)
         L += ['<b>🔵 재매수 신호 · 다음 거래일에 전부 사요</b>']
@@ -623,7 +698,9 @@ def build_public(r, prev, market=None, tail=None):
         sp = defense_spell(r, ended=True)
         if sp['start'] is not None:
             L.append(f"({_mo_day(sp['start'])} ~ {_mo_day(d['px_date'])} 쉬었어요)")
-        L += ['', '<b>할 일</b>', f"ISA: 원화 현금 → {P_ISA}", '일반계좌: 달러 → QLD',
+        kd, ud = _trade_days(today)
+        L += ['', '<b>할 일</b>', f"ISA: {_kday(kd)} 한국장에서 원화 현금 → {P_ISA_CODE}",
+              f"일반계좌: {_kday(ud)} 밤 미국장에서 달러 → QLD",
               '쉬는 동안 모은 적립금도 함께 사요.', _price_line(hold)]
     L.append('')
 
@@ -637,7 +714,7 @@ def build_public(r, prev, market=None, tail=None):
         L.append(f"→ 위험선 위 · {raw}/{HY_NE}일째" if not r['hy_def'] else f"→ 위험선 위 {raw}일째")
     elif gap >= HY_MARGIN:
         # 차이는 기준을 넘었지만 한 달 전보다 낮아 경보 조건이 아님(규칙: 6개월 최저 +1.0%p 이상 AND 20거래일 전보다 높음)
-        L.append('→ 차이는 기준을 넘었지만 한 달 전보다 낮아 위험선 아래로 봐요')
+        L.append('→ 기준은 넘었지만 한 달 전보다 낮아서 아직 위험 아님')
     elif r['hy_def']:
         L.append(f"→ 위험선 아래로 내려온 지 {clear}일째")
     else:
@@ -715,6 +792,12 @@ def fake_case(r, case):
     elif case == 'buy':
         d.update(ma_def=False, below_streak=0, above_streak=20, defense=False, px_now=d['ma_now'] * 1.031)
         f.update(hy_def=False, hy_raw_streak=0, hy_clear_streak=20, hy_now=2.91, hy_trough=2.60)
+        # v12[6]: 쉰 기간이 진정 20일을 담을 만큼 — 날짜별 상태 기록 자체를 가상으로 만듦(표시 코드는 진짜 경로 그대로 기록에서 읽음).
+        #   매도 신호 = 오늘 판정일 45거래일 전 · 어제까지 방어(회사채 다리) · 오늘 해제. 추세 다리는 꺼 둠.
+        days = list(d['below'].index)
+        t0, t1 = days[max(-len(days), -46)], days[-2]
+        f.update(hy_states=[bool(t0 <= t <= t1) for t in r['hy_raw'].index])
+        d.update(ma_states=[False] * len(d['ma_states']))
         prev = {MAIN: 'defense'}
     else:
         raise ValueError(case)
