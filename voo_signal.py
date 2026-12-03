@@ -475,6 +475,11 @@ def hold_rows():
     for sym, disp, cur in HOLD_QUOTES:
         try:
             s = _close(yf.download(sym, period='10d', auto_adjust=True, progress=False, threads=False)).dropna()
+            # v12: 한국장 중(KST 15:40 전)에는 야후가 오늘 줄에 장중 가격을 넣음 → 종가가 아니므로 뺌(표시 전용)
+            if cur == 'krw' and len(s) and s.index[-1].strftime('%Y-%m-%d') == _kst_today():
+                from datetime import timezone, timedelta
+                if datetime.now(timezone(timedelta(hours=9))).strftime('%H%M') < '1540':
+                    s = s.iloc[:-1]
             if len(s) < 2:
                 raise RuntimeError('자료 2일 미만')
             last, chg = float(s.iloc[-1]), (float(s.iloc[-1]) / float(s.iloc[-2]) - 1) * 100
