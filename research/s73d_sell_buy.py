@@ -61,7 +61,7 @@ def fear_on(kind, v, x):
 
 
 # ================================================================ 결정
-def decide2(A, F, sell, buy):
+def decide2(A, F, sell, buy, stat=None):
     close, rule, ma200, h, brun, hrun = A['close'], A['rule'], A['ma200'], A['h'], A['brun'], A['hrun']
     T_ = len(close)
     out, ev = [], []
@@ -101,7 +101,11 @@ def decide2(A, F, sell, buy):
                         ref = close[t]
                     elif ref is not None and close[t] > ref:
                         rb = True
-                rb = rb or rba
+                pure = len(buy) > 3 and buy[3] == 'P'
+                if stat is not None and (rb or (rba and not pure)):
+                    stat['fear' if rb else 'fb'] = stat.get('fear' if rb else 'fb', 0) + 1
+                if not pure:
+                    rb = rb or rba
             if rb:
                 f, head, e = 1.0, close[t], t
                 ov = sell[0] == 'a' and rule[t]
@@ -232,7 +236,7 @@ def bname(b):
     if b[0] == 'b':
         return f"무릎 +{b[1]}%"
     nm = {'c': f"VIX/VIX3M > {b[1]:g}", 'd': f"VXN·VIX 분위 ≥ {b[1]}%", 'e': f"공포탐욕 < {b[1]}"}[b[0]]
-    return nm + (' ①' if b[2] == 1 else ' ②')
+    return nm + (' ①' if b[2] == 1 else ' ②') + (' · 순수(되돌림 없음)' if len(b) > 3 else '')
 
 
 def cname(c):
