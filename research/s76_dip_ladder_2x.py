@@ -35,6 +35,28 @@ RG = ['r0', 'r1', 'r2']
 RN = {'r0': '안 되돌림', 'r1': '고점 회복 때', 'r2': '200일선 위 15일'}
 B1, B2 = ('B1',), ('B2',)
 CELLS = [('D', d, c, r) for d in DG for c in CG for r in RG] + [('MA', 5, c, r) for c in CG for r in RG]
+FGMODE = '--fg' in sys.argv                            # 76단계 추가(2026-12-07): 시작 조건 = 공포탐욕 X 미만 · 날마다(d) 또는 이어지는 동안 10거래일마다(w)
+XG, MG = [5, 10], ['d', 'w']
+MN = {'d': '날마다', 'w': '2주마다'}
+if FGMODE:
+    CELLS = [('FG', x, c, r, m) for x in XG for m in MG for c in CG for r in RG]
+OUT = 'fg_ladder_2x' if FGMODE else 'dip_ladder_2x'
+
+
+def fg_series():
+    """DS 날짜마다 공포탐욕: 2011-01-03 ~ 실제 CNN · 그 전 73단계 재구성(s73h · 1991 ~). 빈 날은 앞 값."""
+    import csv
+    rd_ = lambda f: {dt.date.fromisoformat(r[0]): float(r[1]) for r in list(csv.reader(open(f, encoding='utf-8')))[1:] if len(r) > 1 and r[1]}
+    cnn, rc = rd_(DATA / 'fear_greed_cnn.csv'), rd_(DATA / 's73' / 'fg_recon.csv')
+    out, last = [], None
+    for d_ in DS:
+        v = cnn.get(d_) if d_ >= D(2011, 1, 3) else rc.get(d_)
+        last = v if v is not None else last
+        out.append(last)
+    return out
+
+
+FGD = fg_series() if FGMODE else None
 YW = (E33 - K0) / 252
 ONE = [1.0] * NP
 N_ = len(PI_Q[0])
@@ -73,7 +95,7 @@ def ks_of(key, pid):
     return ks
 
 
-def signals(close):
+def signals(close, ix=None):
     ma = rolling_mean(close, 200)
     dd, br, ar = [], [], []
     mx = -1.0
@@ -89,16 +111,17 @@ def signals(close):
             b, a = 0, a + 1
         br.append(b)
         ar.append(a)
-    return dd, br, ar
+    return dd, br, ar, ([FGD[i] for i in ix] if FGMODE and ix is not None else None)
 
 
-def events(dd, br, ar, c, u0=K0, u1=E33):
+def events(dd, br, ar, fg, c, u0=K0, u1=E33):
     """신호 날 u(종가) → 체결 u + 1(종가). {체결 날: (늘리는 계단 수, 되돌림 여부)}.
     낙폭형: 계단 −D · −D−5 · … 마다 한 번(새 고점에서 다시 장전 · r2 되돌림 뒤엔 그 계단 위로 올라왔다가 다시 내려와야 발동)."""
-    kind, d0, cap, r = c
-    lv = [(d0 + 5 * j) / 100 for j in range((95 - d0) // 5 + 1)]
+    kind, d0, cap, r = c[:4]
+    lv = [(d0 + 5 * j) / 100 for j in range((95 - d0) // 5 + 1)] if kind == 'D' else []
     st = [0] * len(lv)
     ev = {}
+    run = 0
     for u in range(u0, u1):
         x = dd[u]
         hi_ = x >= 0
@@ -116,6 +139,10 @@ def events(dd, br, ar, c, u0=K0, u1=E33):
                 elif st[j] == 0 and x <= -L + 1e-12:
                     st[j] = 1
                     add += 1
+        elif kind == 'FG':
+            run = run + 1 if (fg[u] is not None and fg[u] < d0) else 0
+            if run and (c[4] == 'd' or (run - 1) % 10 == 0):
+                add = 1
         elif br[u] >= 5 and (br[u] - 5) % 21 == 0:
             add = 1
         if add or rev:
@@ -236,9 +263,10 @@ def run_cell(P, ci, f2, kr, sg, c, log=False):
 
 def build(key, pid):
     if key in ('E1', 'E0'):
-        return path_js(get_js(key, pid))
+        js = get_js(key, pid)
+        return path_js(js) + (path_idx(js, BLOCK),)
     ks = ks_of(key, pid)
-    return None if ks is None else path_days(ks)
+    return None if ks is None else path_days(ks) + ([ks[0]] + [k + 1 for k in ks],)
 
 
 G = {}
@@ -253,8 +281,8 @@ def task(arg):
     x = build(key, pid)
     if x is None:
         return arg, None
-    P, ci, f2, kr, close, hy = x
-    sg = signals(close)
+    P, ci, f2, kr, close, hy, ix = x
+    sg = signals(close, ix)
     cells = [('M', m) for m in G['MS'][key]] if 'MS' in G else [B1, B2] + CELLS
     return arg, {c: run_cell(P, ci, f2, kr, sg, c)[0] for c in cells}
 
@@ -291,16 +319,21 @@ def cname(c):
         return 'B2 2배 계속 보유'
     if c[0] == 'M':
         return f"M 고정 혼합 2배 {c[1]*100:.0f}%"
+    if c[0] == 'FG':
+        return f"공포탐욕 {c[1]} 미만 {MN[c[4]]} · 상한 {c[2]}% · {RN[c[3]]}"
     return (f"고점 대비 −{c[1]}%" if c[0] == 'D' else '200일선 아래 5일') + f" · 상한 {c[2]}% · {RN[c[3]]}"
 
 
 def neighbors(c):
     out = []
+    t_ = c[4:]
     if c[0] == 'D':
         i = DG.index(c[1])
         out += [('D', DG[j], c[2], c[3]) for j in (i - 1, i + 1) if 0 <= j < len(DG)]
-    out.append((c[0], c[1], CG[1 - CG.index(c[2])], c[3]))
-    out += [(c[0], c[1], c[2], r) for r in RG if r != c[3]]
+    if c[0] == 'FG':
+        out += [('FG', XG[1 - XG.index(c[1])], c[2], c[3], c[4]), ('FG', c[1], c[2], c[3], MG[1 - MG.index(c[4])])]
+    out.append((c[0], c[1], CG[1 - CG.index(c[2])], c[3]) + t_)
+    out += [(c[0], c[1], c[2], r) + t_ for r in RG if r != c[3]]
     return out
 
 
@@ -312,16 +345,21 @@ if __name__ == '__main__':
     # ---------------- 시험
     TEST = []
     dd_t = [0.0, -0.21, -0.26, -0.22, -0.31, 0.0, -0.2]
-    ev_t = events(dd_t, [0] * 7, [0] * 7, ('D', 20, 40, 'r1'), 0, 7)
+    ev_t = events(dd_t, [0] * 7, [0] * 7, None, ('D', 20, 40, 'r1'), 0, 7)
     TEST.append({'what': '손 예시 계단(D=20 · r1): 낙폭 0 · −21 · −26 · −22 · −31 · 0 · −20 → 다음 날 (계단 수, 되돌림)', 'got': sorted(ev_t.items()),
                  'exp': [(1, (0, True)), (2, (1, False)), (3, (1, False)), (5, (1, False)), (6, (0, True)), (7, (1, False))]})
-    ev_t2 = events([-0.1] * 60, list(range(1, 61)), [0] * 60, ('MA', 5, 40, 'r0'), 0, 60)
+    ev_t2 = events([-0.1] * 60, list(range(1, 61)), [0] * 60, None, ('MA', 5, 40, 'r0'), 0, 60)
     TEST.append({'what': '손 예시 200일선형: 아래 1 ~ 60일째 → 5일째 · 26일째 · 47일째 다음 날 5%씩', 'got': sorted(ev_t2), 'exp': [5, 26, 47]})
+    fg_t = [50, 4, 4, 9, 4] + [4] * 10 + [50]
+    ev_t3 = [sorted(events([-0.1] * 16, [0] * 16, [0] * 16, fg_t, ('FG', 5, 40, 'r0', m_), 0, 16)) for m_ in MG]
+    TEST.append({'what': '손 예시 공포탐욕 5 미만(50 · 4 · 4 · 9 · 4 × 11 · 50): 날마다 = 미만인 날 다음 날 전부 · 2주마다 = 이어진 1 · 11일째 다음 날', 'got': ev_t3,
+                 'exp': [[2, 3] + list(range(5, 16)), [2, 5, 15]]})
     x_ = build('RS', PIDS[len(PIDS) // 3])
-    sg_ = signals(x_[4])
+    sg_ = signals(x_[4], x_[6])
     a_ = [run_cell(*x_[:4], sg_, c)[0] for c in (B1, ('M', 0.0), ('D', 95, 40, 'r1'), B2, ('M', 1.0))]
     from s74_cash_rebal import run_w
     o1, o2 = run_w(*x_[:4], ONE, 0.0), run_w(*x_[:4], ONE, 1.0)
+    NC = len(CELLS)
     TEST.append({'what': 'B1 = 74단계 엔진 1배 100%(세후 · 낙폭 · 평가액 최대 차 원)', 'got': round(max(abs(a_[0][i] - o1[i]) for i in (0, 2)) + abs(a_[0][1] - o1[1]), 6), 'exp': 0.0})
     TEST.append({'what': 'B2 = 74단계 엔진 2배 100%', 'got': round(max(abs(a_[3][i] - o2[i]) for i in (0, 2)) + abs(a_[3][1] - o2[1]), 6), 'exp': 0.0})
     TEST.append({'what': 'M 0% = B1 · 발동 없는 후보(D=95) = B1 · M 100% = B2 (세후 최대 차 원)', 'got': round(abs(a_[1][0] - a_[0][0]) + abs(a_[2][0] - a_[0][0]) + abs(a_[4][0] - a_[3][0]), 6), 'exp': 0.0})
@@ -378,25 +416,25 @@ if __name__ == '__main__':
         pid = next(i for i, s in enumerate(STARTS) if s[0] == y and s[1] == m)
         ks = ks_of(key, pid)
         P, ci, f2, kr, close, hy = path_days(ks)
-        sg = signals(close)
+        sg = signals(close, [ks[0]] + [k + 1 for k in ks])
         r, st = run_cell(P, ci, f2, kr, sg, best, log=True)
         pm = {l[2]: l[1] - 1 for l in st['lots']}
         rows = []
         for t, kind, n, w in st['log']:
             d_ = DS[ks[t - 1] + 1]
-            rows.append(f"| {d_} | {'1배 → 2배 ' + str(n) + '계단' if kind == 'add' else '2배 전부 → 1배'} | {sg[0][t - 1]*100:.1f}% | {w*100:.1f}% | {'' if kind != 'add' else f'{pm[t]*100:.1f}%'} |")
+            rows.append(f"| {d_} | {'1배 → 2배 ' + str(n) + '계단' if kind == 'add' else '2배 전부 → 1배'} | {sg[0][t - 1]*100:.1f}%{f' · 공포탐욕 {sg[3][t - 1]:.0f}' if FGMODE and sg[3][t - 1] is not None else ''} | {w*100:.1f}% | {'' if kind != 'add' else f'{pm[t]*100:.1f}%'} |")
         return r, rows
     pc = lambda v: f"{v*100:.1f}"
     eok = lambda v: f"{v/1e8:.2f}억"
     pn = lambda v: '—' if v is None else f"{v*100:.0f}%"
     b, b1, b2, bm = AG[('RS', best)], AG[('RS', B1)], AG[('RS', B2)], AGM[('RS', best)]
-    line0 = (f"하락 시 단계적 2배 전환이 1배 계속 보유보다 {'나음' if PASS else '못함'} — 고정 혼합(M) 대비 타이밍 효과 {'있음' if PASS else '없음'}")
+    line0 = (f"{'공포탐욕 기반 2배 늘리기가' if FGMODE else '하락 시 단계적 2배 전환이'} 1배 계속 보유보다 {'나음' if PASS else '못함'} — {'' if FGMODE else '고정 혼합(M) '}{'M ' if FGMODE else ''}대비 타이밍 효과 {'있음' if PASS else '없음'}")
     if not PASS:
         nb1 = sum(1 for c in CELLS if J[c]['j1'])
         nm = sum(1 for c in CELLS if J[c]['j2'])
-        line0 += f" (채택 칸 없음 · 30칸 중 B1 넘은 칸 {nb1} · M 넘은 칸 {nm} · −30% 한도 지킨 칸 {sum(1 for c in CELLS if J[c]['j3'])})"
+        line0 += f" (채택 칸 없음 · {NC}칸 중 B1 넘은 칸 {nb1} · M 넘은 칸 {nm} · −30% 한도 지킨 칸 {sum(1 for c in CELLS if J[c]['j3'])})"
     nR = len(ROWS['RS'])
-    L_ = ['# 76단계. 평소 1배, 많이 빠지면 2배로 단계적 전환', '', f"**{line0}**", '',
+    L_ = ['# 76단계 추가. 평소 1배, 공포탐욕이 X 미만이면 2배로 늘리기' if FGMODE else '# 76단계. 평소 1배, 많이 빠지면 2배로 단계적 전환', '', f"**{line0}**", '',
           f"최선 칸({'채택' if PASS else '참고 · 채택 아님'}) **{cname(best)}** · 실제 날짜 시작 {nR}회:", '',
           '| 줄 | ① 평가액 ÷ B1 (÷ M) | 도달 | 원금손실 | 세후 중앙 | ② 낙폭 중앙 · 최악 | −30% 넘은 경로 | ③ 전환한 2배 몫 최저(중앙 · 최악) | ⑤ 평균 2배 비중 · 교체 연 |', '|---|---|---|---|---|---|---|---|---|']
 
@@ -406,7 +444,7 @@ if __name__ == '__main__':
     L_ += [row('B1 1배 계속 보유', b1), row('후보 ' + cname(best), b, b['rM']), row(cname(mc('RS', best)), bm), row('B2 2배 계속 보유', b2), '',
            f"생성 {dt.datetime.now():%Y-%m-%d %H:%M} · 자료 끝 {DS[-1]} · 엔진 eng_d(부부 ISA 먼저 → 일반계좌 · 세후) · N = {NEED35/1e8:.2f}억 · 원금 {PRIN/1e8:.2f}억 · 체결 = 신호 다음 날 종가 · 기준 NORTH_STAR.md · 연구만" + (' · **표본 실행**' if SAMPLE else ''), '',
            '판정(미리 정함): (1) ÷B1 중앙 > 1 · 도달 > B1 (2) ÷M 중앙 > 1 · 도달 ≥ M (3) 낙폭 중앙이 −30% 보다 얕고 −30% 넘은 경로 비율 ≤ B1 + 10%p (4) 2008 · 2018 4분기 · 2020 · 2022 를 하나씩 뺀 판 모두 ÷B1 > 1 · ÷M > 1 · 도달 ≥ B1 · M (이웃) 각 축 한 칸 옆 모두 ÷B1 > 1 · 도달 ≥ B1. 닷컴형은 판정에서 빼고 표로만.', '',
-           '## 1. 전체 30칸 (실제 날짜 시작 · ÷B1 큰 순)', '',
+           f'## 1. 전체 {NC}칸 (실제 날짜 시작 · ÷B1 큰 순)', '',
            '| 칸 | **① ÷B1** (÷M) | B1 대비 승률 · M 대비 | **도달** (M) | 원금손실 | 세후 중앙 | ② 낙폭 중앙 · 최악 | −30% 넘음 | ③ 2배 몫 최저 중앙 · 최악 | ⑤ 평균 2배 · 교체 연 | 판정 |', '|---|---|---|---|---|---|---|---|---|---|---|']
     for c in [B1, B2] + sorted(CELLS, key=lambda c: -AG[('RS', c)]['rB1']):
         a = AG[('RS', c)]
@@ -418,11 +456,14 @@ if __name__ == '__main__':
         L_.append(f"| {cname(c)} | **{a['rB1']:.3f}** ({a['rM']:.3f}) | {a['win']*100:.0f}% · {a['winM']*100:.0f}% | **{pc(a['succ'])}** ({pc(AGM[('RS', c)]['succ'])}) | {pc(a['below'])} | {eok(a['med'])} | {a['mdd50']*100:.0f}% · {a['mddw']*100:.0f}% | {pc(a['o30'])}% | "
                   f"{pn(a['pain50'])} · {pn(a['painw'])} | {pc(a['w'])}% · {a['tr']:.1f} | {jd} |")
     L_ += ['', '## 2. 축별 민감도 (그 축 값인 칸들의 평균)', '', '| 축 | 값 | ÷B1 | ÷M | 도달 | 낙폭 중앙 | −30% 넘음 | 평균 2배 비중 |', '|---|---|---|---|---|---|---|---|']
-    for an, vals, f in (('시작', [('D', d) for d in DG] + [('MA', 5)], lambda c, v: (c[0], c[1]) == v), ('상한', CG, lambda c, v: c[2] == v), ('되돌리기', RG, lambda c, v: c[3] == v)):
+    AX_ = [('시작', sorted({(c[0], c[1]) for c in CELLS}, key=lambda v: (v[0] != 'D', v[1])), lambda c, v: (c[0], c[1]) == v), ('상한', CG, lambda c, v: c[2] == v), ('되돌리기', RG, lambda c, v: c[3] == v)]
+    if FGMODE:
+        AX_.append(('간격', MG, lambda c, v: c[4] == v))
+    for an, vals, f in AX_:
         for v in vals:
             cs = [AG[('RS', c)] for c in CELLS if f(c, v)]
             av = lambda k: sum(x[k] for x in cs) / len(cs)
-            vn = (f"고점 대비 −{v[1]}%" if v[0] == 'D' else '200일선 아래 5일') if an == '시작' else (f"{v}%" if an == '상한' else RN[v])
+            vn = (f"고점 대비 −{v[1]}%" if v[0] == 'D' else f"공포탐욕 {v[1]} 미만" if v[0] == 'FG' else '200일선 아래 5일') if an == '시작' else (f"{v}%" if an == '상한' else MN[v] if an == '간격' else RN[v])
             L_.append(f"| {an} | {vn} | {av('rB1'):.3f} | {av('rM'):.3f} | {pc(av('succ'))}% | {av('mdd50')*100:.0f}% | {pc(av('o30'))}% | {pc(av('w'))}% |")
     L_ += ['', '## 3. 상위 3칸과 이웃', '', '| 칸 | ÷B1 (÷M) | 도달 (B1 · M) | 낙폭 중앙 · −30% 넘음 | 판정 |', '|---|---|---|---|---|']
     for c in top3:
@@ -444,7 +485,7 @@ if __name__ == '__main__':
             g = lambda a: f"{pc(a['succ'])}% · {eok(a['pre'])} · {a['mdd50']*100:.0f}%"
             a = AG[(key, best)]
             L_.append(f"| {WN[w]} | {k}년 차 | {g(AG[(key, B1)])} | **{g(a)}** | {g(AGM[(key, best)])} ({MOF[(key, best)]*100:.0f}%) | {g(AG[(key, B2)])} | {a['rB1']:.3f} · {a['rM']:.3f} | {pc(a['o30'])}% ({pc(AG[(key, B1)]['o30'])}%) | {pn(a['pain50'])} · {pn(a['painw'])} |")
-    L_ += ['', '### 폭락형마다 30칸 중 B1 · M 을 넘은 칸 수 (7개 연차 평균 ÷B1 > 1 · ÷M > 1)', '', '| 폭락 | ÷B1 > 1 칸 | ÷M > 1 칸 | 30칸 ÷B1 범위 | 30칸 ÷M 범위 |', '|---|---|---|---|---|']
+    L_ += ['', f'### 폭락형마다 {NC}칸 중 B1 · M 을 넘은 칸 수 (7개 연차 평균 ÷B1 > 1 · ÷M > 1)', '', f'| 폭락 | ÷B1 > 1 칸 | ÷M > 1 칸 | {NC}칸 ÷B1 범위 | {NC}칸 ÷M 범위 |', '|---|---|---|---|---|']
     for w in INS:
         r1 = {c: sum(AG[(('I', w, k), c)]['rB1'] for k in range(1, 8)) / 7 for c in CELLS}
         r2 = {c: sum(AG[(('I', w, k), c)]['rM'] for k in range(1, 8)) / 7 for c in CELLS}
@@ -462,7 +503,7 @@ if __name__ == '__main__':
         L_.append(f"- 워크포워드(참고): 2003 ~ 2010 시작에서 ÷B1 이 가장 큰 칸 = {cname(wb)}(÷B1 {wa['rB1']:.3f}) → 2011 ~ 시작에 적용: ÷B1 {wo['rB1']:.3f} · ÷M {wo['rM']:.3f} · 도달 {pc(wo['succ'])}% (B1 {pc(wb1['succ'])}% · M {pc(wm['succ'])}%). 창이 겹쳐 독립 아님.")
     for e in ('E1', 'E0'):
         a = AG[(e, best)]
-        L_.append(f"- 부트스트랩 {e} {len(ROWS[e])}경로(참고 · 블록 252): 최선 칸 ÷B1 {a['rB1']:.3f} · ÷M {a['rM']:.3f} · 도달 {pc(a['succ'])}% (B1 {pc(AG[(e, B1)]['succ'])}% · M {pc(AGM[(e, best)]['succ'])}% · B2 {pc(AG[(e, B2)]['succ'])}%) · 낙폭 중앙 {a['mdd50']*100:.0f}% (B1 {AG[(e, B1)]['mdd50']*100:.0f}% · B2 {AG[(e, B2)]['mdd50']*100:.0f}%) · −30% 넘음 {pc(a['o30'])}% (B1 {pc(AG[(e, B1)]['o30'])}%) · 30칸 중 ÷B1 > 1 {sum(1 for c in CELLS if AG[(e, c)]['rB1'] > 1)} · ÷M > 1 {sum(1 for c in CELLS if AG[(e, c)]['rM'] > 1)}")
+        L_.append(f"- 부트스트랩 {e} {len(ROWS[e])}경로(참고 · 블록 252): 최선 칸 ÷B1 {a['rB1']:.3f} · ÷M {a['rM']:.3f} · 도달 {pc(a['succ'])}% (B1 {pc(AG[(e, B1)]['succ'])}% · M {pc(AGM[(e, best)]['succ'])}% · B2 {pc(AG[(e, B2)]['succ'])}%) · 낙폭 중앙 {a['mdd50']*100:.0f}% (B1 {AG[(e, B1)]['mdd50']*100:.0f}% · B2 {AG[(e, B2)]['mdd50']*100:.0f}%) · −30% 넘음 {pc(a['o30'])}% (B1 {pc(AG[(e, B1)]['o30'])}%) · {NC}칸 중 ÷B1 > 1 {sum(1 for c in CELLS if AG[(e, c)]['rB1'] > 1)} · ÷M > 1 {sum(1 for c in CELLS if AG[(e, c)]['rM'] > 1)}")
     L_ += ['', '## 상품 재구성 방법', '',
            f"- 1배(ISA 133690 식 · 일반 QQQM 식): QQQ 수정종가 일간 수익 + 연 {GROSS*100:.1f}% − 보수 연 {FEE[1]*100:.2f}% · 달러로 들고 그날 환율로 원화 평가(환노출).",
            f"- 일반계좌 2배(QLD 식): 2 × (QQQ 일간 수익 + 연 {GROSS*100:.1f}%) − (미국 단기금리 + 0.6%) ÷ 252 − 보수 연 {FEE[2]*100:.2f}%.",
@@ -476,15 +517,16 @@ if __name__ == '__main__':
            '5. M: 계좌마다 2배 m% · 새 돈도 m% · 해가 바뀌는 첫 거래일에 맞춤(일반계좌는 세금 반영). m = 그 판(실제 시작 · 뺀 판 · 끼움 판 각각)에서 후보의 평균 2배 비중을 1%p 로 반올림.',
            '6. 폭락 끼워 넣기 = 실제 날짜 시작 경로의 n년 차 첫날부터 폭락 기간 길이만큼을 폭락 날들로 바꿈(뒤는 원래 경로 그대로 · 7년을 넘는 부분은 잘림 · 닷컴형 6 ~ 7년 차는 앞부분만). 2008형 2007-10 ~ 2009-03 · 2022형 2021-11 ~ 2022-12 · 코로나형 2020-02 ~ 03 · 닷컴형 2000-03 ~ 2002-10.',
            f"7. 실제 날짜 시작 = 2003-01 ~ {STARTS[-1][0]}-{STARTS[-1][1]:02d} 매월 첫 거래일(자료 끝 {DS[-1]} 까지 7년이 차는 시작만 · {len(STARTS)}회). 적립 일정 · 세금 달력은 2027 ~ 2033 그대로.",
+           *(['9. (추가) 공포탐욕 = 2011-01-03 ~ 실제 CNN · 그 전 73단계 재구성(s73h · 구성요소 과거 분위 평균 · 실제 CNN 과 5 미만 날이 다 맞지는 않음). 신호 날 값이 X 미만이면 다음 날 종가에 5%. "2주마다" = X 미만이 이어진 1 · 11 · 21 … 번째 날(10거래일 간격 · 끊기면 다시 1번째). 그 밖의 규칙은 위와 같음.'] if FGMODE else []),
            '8. 최선 칸 = 채택 칸 중 ÷B1 최대 · 없으면 (3) −30% 한도를 지킨 칸 중 ÷B1 최대 · 그것도 없으면 ÷B1 최대.', '', '## 시험', '']
     for t in TEST:
         L_.append(f"- {t['what']}: {t['got']} (기대 {t['exp']}) {'O' if t['ok'] else 'X'}")
     L_ += ['', f"실행 {elapsed()}", '']
-    write_md(BASE_DIR / ('STAGE76_sample.md' if SAMPLE else 'STAGE76_dip_ladder_2x.md'), L_)
+    write_md(BASE_DIR / (f"STAGE76_sample{'_fg' if FGMODE else ''}.md" if SAMPLE else f'STAGE76_{OUT}.md'), L_)
     if not SAMPLE:
         sk = lambda key: key if isinstance(key, str) else '_'.join(str(x) for x in key)
         _json.dump({'line0': line0, 'best': cname(best), 'pass': [cname(c) for c in PASS],
                     'agg': {f"{sk(key)}|{cname(c)}": v for (key, c), v in AG.items()}, 'aggM': {f"{sk(key)}|{cname(c)}": dict(v, m=MOF[(key, c)]) for (key, c), v in AGM.items()},
-                    'judge': {cname(c): v for c, v in J.items()}}, open(BASE_DIR / 'STAGE76_dip_ladder_2x.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=str)
+                    'judge': {cname(c): v for c, v in J.items()}}, open(BASE_DIR / f'STAGE76_{OUT}.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=str)
     print(line0, '|', cname(best))
     print('끝', elapsed())
